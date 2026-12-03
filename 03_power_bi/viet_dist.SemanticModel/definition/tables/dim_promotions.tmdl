@@ -1,0 +1,112 @@
+table dim_promotions
+	lineageTag: e8312066-790b-5a6f-abde-a880c34bddd0
+
+	column promotion_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 64d8d4c6-42dd-5e5f-b67d-ed8bc4298b83
+		summarizeBy: none
+		sourceColumn: promotion_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column promotion_id
+		dataType: string
+		lineageTag: f8bbd4b5-024f-5369-af23-e58666f127a8
+		summarizeBy: none
+		sourceColumn: promotion_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column promotion_label
+		dataType: string
+		lineageTag: 03ef2ec5-e757-5f2b-9e78-d48c5ba85fc3
+		summarizeBy: none
+		sourceColumn: promotion_label
+
+		annotation SummarizationSetBy = Automatic
+
+	column promotion_type
+		dataType: string
+		lineageTag: 12e37c42-148d-54b4-a84b-47465a6b4e54
+		summarizeBy: none
+		sourceColumn: promotion_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column start_date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0fd4cac6-d4fe-5813-abc5-374643b91e65
+		summarizeBy: none
+		sourceColumn: start_date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column start_date
+		dataType: dateTime
+		formatString: dd/MM/yyyy
+		lineageTag: 2ce9cd80-59f8-5ba4-8537-0205630ce577
+		summarizeBy: none
+		sourceColumn: start_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column end_date
+		dataType: dateTime
+		formatString: dd/MM/yyyy
+		lineageTag: 8f3be324-f4de-54f5-922b-9ce92869f997
+		summarizeBy: none
+		sourceColumn: end_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column budget_vnd
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: caf5bd5d-396b-558a-884f-de27cd566385
+		summarizeBy: none
+		sourceColumn: budget_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	column actual_cost_vnd
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: bff9caa1-3b6c-5904-ae82-9f70469c6781
+		summarizeBy: none
+		sourceColumn: actual_cost_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_promotions = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_dim_promotions"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"promotion_key", Int64.Type},
+					        {"promotion_id", type text},
+					        {"promotion_label", type text},
+					        {"promotion_type", type text},
+					        {"start_date_key", Int64.Type},
+					        {"start_date", type date},
+					        {"end_date", type date},
+					        {"budget_vnd", type number},
+					        {"actual_cost_vnd", type number}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

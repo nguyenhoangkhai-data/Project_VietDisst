@@ -1,0 +1,188 @@
+table fact_distributor_orders
+	lineageTag: a0664ed5-92ef-5f6f-b626-91ff40f33345
+
+	column order_id
+		dataType: string
+		lineageTag: f880368b-9d3f-50c0-b242-aff9627ba7dd
+		summarizeBy: none
+		sourceColumn: order_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e6f46e04-7c48-59fc-a1d0-330923bcd796
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column order_date
+		dataType: dateTime
+		formatString: dd/MM/yyyy
+		lineageTag: f4bc8354-edfe-524c-b828-9c95a1bfcf3f
+		summarizeBy: none
+		sourceColumn: order_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column distributor_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8abdbc6f-3472-5fa9-8d52-f5f35f850451
+		summarizeBy: none
+		sourceColumn: distributor_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 72d70b2c-d7af-5d7d-acf8-e364c6c14fd8
+		summarizeBy: none
+		sourceColumn: product_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column qty_ordered
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: ffb4d437-653b-5cc5-bdc9-db7ed8e7ed6f
+		summarizeBy: none
+		sourceColumn: qty_ordered
+
+		annotation SummarizationSetBy = Automatic
+
+	column qty_delivered
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: 6e4746a9-417b-5958-9a5c-ffc7ce2e9717
+		summarizeBy: none
+		sourceColumn: qty_delivered
+
+		annotation SummarizationSetBy = Automatic
+
+	column qty_delivered_ontime
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: bf8b407c-847f-50b2-ab29-960dbeaa88b8
+		summarizeBy: none
+		sourceColumn: qty_delivered_ontime
+
+		annotation SummarizationSetBy = Automatic
+
+	column ordered_amount
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: 902f222c-5c75-5964-9ca6-8a83d8ee74ac
+		summarizeBy: none
+		sourceColumn: ordered_amount
+
+		annotation SummarizationSetBy = Automatic
+
+	column delivered_amount
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: 4752729d-fe6f-55e4-857b-2d93ae81b61c
+		summarizeBy: none
+		sourceColumn: delivered_amount
+
+		annotation SummarizationSetBy = Automatic
+
+	column promised_days
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c2d4fa67-d84d-55be-80e4-4e2e3f714fa9
+		summarizeBy: none
+		sourceColumn: promised_days
+
+		annotation SummarizationSetBy = Automatic
+
+	column lead_time_days
+		dataType: int64
+		formatString: 0
+		lineageTag: d310a7be-a7ef-5857-9c55-7b8839ece312
+		summarizeBy: none
+		sourceColumn: lead_time_days
+
+		annotation SummarizationSetBy = Automatic
+
+	column delivery_status
+		dataType: string
+		lineageTag: b87f954f-6a3c-5c70-bcf6-6e2ef46cc13a
+		summarizeBy: none
+		sourceColumn: delivery_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_cancelled
+		dataType: boolean
+		isHidden
+		lineageTag: 7e95867d-d3bb-5c61-b5aa-898413d8b226
+		summarizeBy: none
+		sourceColumn: is_cancelled
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_ontime
+		dataType: boolean
+		isHidden
+		lineageTag: d6a0be5e-78c7-5799-8f16-c9401768792d
+		summarizeBy: none
+		sourceColumn: is_ontime
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_promo_period
+		dataType: boolean
+		isHidden
+		lineageTag: 87526b47-766f-5f4c-9c14-e13dc0a9abc9
+		summarizeBy: none
+		sourceColumn: is_promo_period
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_distributor_orders = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_fact_distributor_orders"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"order_id", type text},
+					        {"date_key", Int64.Type},
+					        {"order_date", type date},
+					        {"distributor_key", Int64.Type},
+					        {"product_key", Int64.Type},
+					        {"qty_ordered", type number},
+					        {"qty_delivered", type number},
+					        {"qty_delivered_ontime", type number},
+					        {"ordered_amount", type number},
+					        {"delivered_amount", type number},
+					        {"promised_days", Int64.Type},
+					        {"lead_time_days", Int64.Type},
+					        {"delivery_status", type text},
+					        {"is_cancelled", type logical},
+					        {"is_ontime", type logical},
+					        {"is_promo_period", type logical}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

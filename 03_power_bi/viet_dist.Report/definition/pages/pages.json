@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
+  "pageOrder": [
+    "p00_tom_tat",
+    "a01_tong_quan_hieu_suat",
+    "a02_ke_hoach_phien_ban",
+    "a03_khach_hang_san_pham",
+    "a04_hanh_trinh_nhan_vien",
+    "b01_tong_quan_kenh_phan_phoi",
+    "b02_hieu_suat_nha_phan_phoi",
+    "b03_ton_kho_du_bao",
+    "b04_khuyen_mai_hieu_qua",
+    "d1_chi_tiet_nhan_vien",
+    "d2_chi_tiet_npp",
+    "t1_tooltip_nhan_vien"
+  ],
+  "activePageName": "p00_tom_tat"
+}

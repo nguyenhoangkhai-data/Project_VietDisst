@@ -1,0 +1,138 @@
+table fact_sales
+	lineageTag: de1ccdf7-dae3-5a1d-a75b-17195367e75c
+
+	column order_id
+		dataType: string
+		isHidden
+		lineageTag: e68e1f97-bd3e-5b94-adab-e12a79306efd
+		summarizeBy: none
+		sourceColumn: order_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 87f641d7-664d-5f06-b933-16d6d45cc01b
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column order_date
+		dataType: dateTime
+		isHidden
+		formatString: dd/MM/yyyy
+		lineageTag: d3f8e344-5f25-5dc6-a828-0763ec592098
+		summarizeBy: none
+		sourceColumn: order_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column employee_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 540bd9ce-19b2-58fb-93d5-6d56661d71f6
+		summarizeBy: none
+		sourceColumn: employee_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column customer_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d14ca1bc-727d-571a-9f84-8fa39ead73db
+		summarizeBy: none
+		sourceColumn: customer_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 29694cfc-94d1-5f90-87c9-29f0b67ea30b
+		summarizeBy: none
+		sourceColumn: product_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column quantity
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: d9df7f60-4ce8-5d0b-9c7e-5280161f85f5
+		summarizeBy: none
+		sourceColumn: quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column net_amount
+		dataType: double
+		isHidden
+		formatString: #,##0.##
+		lineageTag: 53fd2d36-3846-5e05-85b9-d471288f274f
+		summarizeBy: none
+		sourceColumn: net_amount
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_delivered
+		dataType: boolean
+		isHidden
+		lineageTag: 7ca1a2e7-da1e-551e-8af2-2639ed69c40f
+		summarizeBy: none
+		sourceColumn: is_delivered
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_cancelled
+		dataType: boolean
+		isHidden
+		lineageTag: 3dde7015-0cd9-5c80-ba20-193c560ab4c7
+		summarizeBy: none
+		sourceColumn: is_cancelled
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_promo_period
+		dataType: boolean
+		isHidden
+		lineageTag: 90f68f54-a5ed-59f4-a6e9-b0c23ef8c0f1
+		summarizeBy: none
+		sourceColumn: is_promo_period
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_sales = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_fact_sales"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"order_id", type text},
+					        {"date_key", Int64.Type},
+					        {"order_date", type date},
+					        {"employee_key", Int64.Type},
+					        {"customer_key", Int64.Type},
+					        {"product_key", Int64.Type},
+					        {"quantity", type number},
+					        {"net_amount", type number},
+					        {"is_delivered", type logical},
+					        {"is_cancelled", type logical},
+					        {"is_promo_period", type logical}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

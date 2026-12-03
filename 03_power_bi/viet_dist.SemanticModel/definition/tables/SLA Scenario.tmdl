@@ -1,0 +1,19 @@
+table 'SLA Scenario'
+	lineageTag: 5aa9891b-7abf-5e76-a8b7-a69d5a39bdbd
+
+	column 'Promised Days'
+		dataType: int64
+		formatString: 0
+		lineageTag: e1a35b45-1311-5d06-9bfa-c99c950bdceb
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Promised Days]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'SLA Scenario' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( 1, 7, 1 ), "Promised Days", [Value] )
+
+	annotation PBI_Id = e8e5f5f755d95fb1acf835ab167ed1b6
+

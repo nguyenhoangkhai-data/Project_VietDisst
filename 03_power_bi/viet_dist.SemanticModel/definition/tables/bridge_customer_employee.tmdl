@@ -1,0 +1,42 @@
+table bridge_customer_employee
+	isHidden
+	lineageTag: ba78770e-42ee-52e6-a10a-8082fca4ac20
+
+	column customer_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 815d232f-bffa-5c93-9663-4b41ed6d309c
+		summarizeBy: none
+		sourceColumn: customer_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column employee_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 04c6af38-3e7f-517f-8c01-13fbff0e51fd
+		summarizeBy: none
+		sourceColumn: employee_key
+
+		annotation SummarizationSetBy = Automatic
+
+	partition bridge_customer_employee = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_bridge_customer_employee"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"customer_key", Int64.Type},
+					        {"employee_key", Int64.Type}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

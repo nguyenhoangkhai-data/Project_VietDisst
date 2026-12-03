@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>VietDist: sales and distribution analytics</title>
+  <rect width="1200" height="340" rx="16" fill="#12304F"/>
+  <text x="64" y="112" font-size="52" font-weight="700" fill="#FFFFFF">VietDist</text>
+  <text x="64" y="156" font-size="24" fill="#C9DCF0">Sales and distribution analytics</text>
+  <g fill="#F2A65A">
+    <rect x="900" y="112" width="34" height="44" rx="4" opacity=".55"/>
+    <rect x="946" y="92" width="34" height="64" rx="4" opacity=".7"/>
+    <rect x="992" y="104" width="34" height="52" rx="4" opacity=".55"/>
+    <rect x="1038" y="72" width="34" height="84" rx="4" opacity=".85"/>
+    <rect x="1084" y="52" width="34" height="104" rx="4"/>
+  </g>
+  <g stroke="#7FA6CF" stroke-width="2.5" fill="none">
+    <path d="M264 250H302M294 243l8 7-8 7"/>
+    <path d="M532 250H570M562 243l8 7-8 7"/>
+    <path d="M800 250H838M830 243l8 7-8 7"/>
+  </g>
+  <g fill="#1D4670" stroke="#4F7FB0">
+    <rect x="64" y="208" width="200" height="84" rx="10"/>
+    <rect x="316" y="208" width="216" height="84" rx="10"/>
+    <rect x="584" y="208" width="216" height="84" rx="10"/>
+    <rect x="852" y="208" width="284" height="84" rx="10"/>
+  </g>
+  <g text-anchor="middle" fill="#FFFFFF" font-size="20" font-weight="600">
+    <text x="164" y="245">Google Drive</text>
+    <text x="424" y="245">Python</text>
+    <text x="692" y="245">PostgreSQL</text>
+    <text x="994" y="245">Power BI</text>
+  </g>
+  <g text-anchor="middle" fill="#C9DCF0" font-size="15">
+    <text x="164" y="272">10 CSV, Excel sources</text>
+    <text x="424" y="272">Loading and logging</text>
+    <text x="692" y="272">Bronze, Silver, Gold</text>
+    <text x="994" y="272">Dashboard and access control</text>
+  </g>
+</svg>

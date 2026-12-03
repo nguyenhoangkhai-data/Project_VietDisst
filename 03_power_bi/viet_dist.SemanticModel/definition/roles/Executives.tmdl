@@ -1,0 +1,5 @@
+role 'Executives'
+	modelPermission: read
+
+	annotation PBI_Id = 2127d71f3eeb5898b49dcae51759bb58
+

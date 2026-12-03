@@ -1,0 +1,41 @@
+table 'Period Comparison'
+	lineageTag: 891a2ad5-b090-524a-960c-a96c23bd4ebf
+
+	column Period
+		dataType: string
+		lineageTag: 8aa5b323-e932-5222-84ba-93fda4ee5517
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Period]
+		sortByColumn: Order
+
+		annotation SummarizationSetBy = Automatic
+
+	column Order
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 5d7831fb-b809-5fa2-9e5e-7498eed09316
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Period Comparison' = calculated
+		mode: import
+		source = ```
+					DATATABLE (
+					    "Period", STRING,
+					    "Order", INTEGER,
+					    {
+					        { "Month to reporting date", 1 },
+					        { "Quarter to reporting date", 2 },
+					        { "Calendar year to date", 3 },
+					        { "Fiscal year to date", 4 }
+					    }
+					)
+				```
+
+	annotation PBI_Id = 9f19b63ade2451499da4c92c60d1ea15
+

@@ -1,0 +1,45 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["PG_Server", "PG_Database", "dim_date", "dim_employees", "dim_customers", "dim_products", "dim_distributors", "dim_region", "dim_promotions", "bridge_promotion_product", "bridge_customer_employee", "fact_sales", "fact_returns", "fact_targets", "fact_distributor_orders", "promotion_effect", "security_users"]
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode","TMDLView_Desktop"]
+
+ref table dim_date
+ref table dim_employees
+ref table dim_customers
+ref table dim_products
+ref table dim_distributors
+ref table dim_region
+ref table dim_promotions
+ref table bridge_promotion_product
+ref table bridge_customer_employee
+ref table fact_sales
+ref table fact_returns
+ref table fact_targets
+ref table fact_distributor_orders
+ref table promotion_effect
+ref table security_users
+ref table 'Plan Version'
+ref table 'Report Date'
+ref table 'SLA Scenario'
+ref table 'Top N'
+ref table 'Period Comparison'
+ref table _Measures
+
+ref role 'Executives'
+ref role 'Regional Managers'
+ref role 'Team Leads'
+ref role 'Sales Staff'
+ref role 'Distributor Managers'
+
+ref cultureInfo en-US
+

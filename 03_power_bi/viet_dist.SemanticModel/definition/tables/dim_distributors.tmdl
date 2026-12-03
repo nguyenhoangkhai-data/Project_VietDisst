@@ -1,0 +1,93 @@
+table dim_distributors
+	lineageTag: 822b6dee-98d3-511d-bbaf-48eb1fbf2c84
+
+	column distributor_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d9249f00-db80-5c5d-81dc-71641583e3bd
+		summarizeBy: none
+		sourceColumn: distributor_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column distributor_label
+		dataType: string
+		lineageTag: 260499ce-6937-5e1a-a710-1f482734c5a8
+		summarizeBy: none
+		sourceColumn: distributor_label
+
+		annotation SummarizationSetBy = Automatic
+
+	column tier
+		dataType: string
+		lineageTag: 57a6e2c1-fe94-5891-b70a-77bf6a85ebfa
+		summarizeBy: none
+		sourceColumn: tier
+
+		annotation SummarizationSetBy = Automatic
+
+	column channel
+		dataType: string
+		lineageTag: 8c65be15-f996-53bc-be72-d864063f5507
+		summarizeBy: none
+		sourceColumn: channel
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		lineageTag: 4b8ac091-ecd6-5c10-aa4f-7cd66fb6e746
+		summarizeBy: none
+		sourceColumn: region
+
+		annotation SummarizationSetBy = Automatic
+
+	column status
+		dataType: string
+		lineageTag: 39455123-7e3c-5821-9da8-56f52cbf7ec4
+		summarizeBy: none
+		sourceColumn: status
+
+		annotation SummarizationSetBy = Automatic
+
+	column assigned_supervisor_id
+		dataType: string
+		lineageTag: 046f5c53-033b-5d70-944f-8a18f3a5c90b
+		summarizeBy: none
+		sourceColumn: assigned_supervisor_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column supervisor_name
+		dataType: string
+		lineageTag: bb0a92d1-920b-597c-9d70-65717899b82e
+		summarizeBy: none
+		sourceColumn: supervisor_name
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_distributors = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_dim_distributors"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"distributor_key", Int64.Type},
+					        {"distributor_label", type text},
+					        {"tier", type text},
+					        {"channel", type text},
+					        {"region", type text},
+					        {"status", type text},
+					        {"assigned_supervisor_id", type text},
+					        {"supervisor_name", type text}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

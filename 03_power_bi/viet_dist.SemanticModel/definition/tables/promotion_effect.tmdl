@@ -1,0 +1,110 @@
+table promotion_effect
+	lineageTag: abe3a7cd-1553-5c32-aecf-4a451032bbae
+
+	column promotion_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: eb9fe35d-f06e-5872-ac73-ca94ec95f2d8
+		summarizeBy: none
+		sourceColumn: promotion_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column channel_group
+		dataType: string
+		lineageTag: 6527823b-41e4-5e2f-b489-f924c7d8a894
+		summarizeBy: none
+		sourceColumn: channel_group
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_comparable
+		dataType: boolean
+		lineageTag: 5223e93d-f7b6-5142-b008-12f247e8b886
+		summarizeBy: none
+		sourceColumn: is_comparable
+
+		annotation SummarizationSetBy = Automatic
+
+	column revenue_during
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: 9311f93a-f439-50bc-883a-4dee6d551b9e
+		summarizeBy: none
+		sourceColumn: revenue_during
+
+		annotation SummarizationSetBy = Automatic
+
+	column revenue_before
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: ec9aa5e0-15c2-53b3-817d-008bac829c08
+		summarizeBy: none
+		sourceColumn: revenue_before
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_daily_during
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: 2653688c-dca1-514f-b210-c4b14dae2b5e
+		summarizeBy: none
+		sourceColumn: avg_daily_during
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_daily_before
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: 8172b040-0dc6-58e3-8841-60293c9c8015
+		summarizeBy: none
+		sourceColumn: avg_daily_before
+
+		annotation SummarizationSetBy = Automatic
+
+	column uplift_pct
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: c2c413e9-881c-577b-8654-0acbb141ef00
+		summarizeBy: none
+		sourceColumn: uplift_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	column incremental_revenue
+		dataType: double
+		formatString: #,##0.##
+		lineageTag: 5fd313dd-772b-5603-a8c9-0b37f327b6e0
+		summarizeBy: none
+		sourceColumn: incremental_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+	partition promotion_effect = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_promotion_effect"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"promotion_key", Int64.Type},
+					        {"channel_group", type text},
+					        {"is_comparable", type logical},
+					        {"revenue_during", type number},
+					        {"revenue_before", type number},
+					        {"avg_daily_during", type number},
+					        {"avg_daily_before", type number},
+					        {"uplift_pct", type number},
+					        {"incremental_revenue", type number}
+					        }
+					    ),
+					    Label1 = Table.ReplaceValue(Typed, "Bán trực tiếp", "Direct Sales", Replacer.ReplaceValue, {"channel_group"}),
+					    Label2 = Table.ReplaceValue(Label1, "Phân phối", "Distribution", Replacer.ReplaceValue, {"channel_group"})
+					in
+					    Label2
+
+	annotation PBI_ResultType = Table
+

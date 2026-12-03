@@ -1,0 +1,88 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "a04_hanh_trinh_nhan_vien",
+  "displayName": "A04. Sales Employee Journey",
+  "displayOption": "FitToPage",
+  "height": 890,
+  "width": 1280,
+  "pageBinding": {
+    "name": "ce46328c204a69d58832",
+    "type": "Default",
+    "parameters": []
+  },
+  "objects": {
+    "background": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "ThemeDataColor": {
+                    "ColorId": 0,
+                    "Percent": 0
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "type": "Tooltip",
+  "visualInteractions": [
+    {
+      "source": "a04_slicer1",
+      "target": "a04_scatter",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer1",
+      "target": "a04_whatif",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer4",
+      "target": "a04_scatter",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer4",
+      "target": "a04_whatif",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer5",
+      "target": "a04_scatter",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer5",
+      "target": "a04_whatif",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer6",
+      "target": "a04_scatter",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer6",
+      "target": "a04_whatif",
+      "type": "NoFilter"
+    },
+    {
+      "source": "a04_slicer1",
+      "target": "a04_change",
+      "type": "NoFilter"
+    }
+  ]
+}

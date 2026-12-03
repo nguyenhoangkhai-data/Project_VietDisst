@@ -1,0 +1,56 @@
+table security_users
+	isHidden
+	lineageTag: 582e8288-0ede-5373-a8f2-4a780afdb3ba
+
+	column email
+		dataType: string
+		lineageTag: 996bc92a-3f9d-55f8-8b6e-bb22a1b2c952
+		summarizeBy: none
+		sourceColumn: email
+
+		annotation SummarizationSetBy = Automatic
+
+	column employee_id
+		dataType: string
+		lineageTag: 17a15341-0738-57c9-83e2-beccf60d4c7e
+		summarizeBy: none
+		sourceColumn: employee_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		lineageTag: 297ecd3d-5707-5dbc-be33-3a95dcee75d5
+		summarizeBy: none
+		sourceColumn: region
+
+		annotation SummarizationSetBy = Automatic
+
+	column team
+		dataType: string
+		lineageTag: dfe8c98d-badd-5beb-a6a2-97338e30319d
+		summarizeBy: none
+		sourceColumn: team
+
+		annotation SummarizationSetBy = Automatic
+
+	partition security_users = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_security_users"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"email", type text},
+					        {"employee_id", type text},
+					        {"region", type text},
+					        {"team", type text}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

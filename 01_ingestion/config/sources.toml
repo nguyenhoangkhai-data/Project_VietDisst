@@ -1,0 +1,121 @@
+# Danh mục nguồn dữ liệu cho tầng Bronze (schema raw).
+#
+# Mỗi nguồn khai báo:
+#   file_name    : tên file trên Google Drive
+#   env_file_id  : tên biến trong .env chứa ID file Drive (không ghi ID thật vào đây)
+#   [[...targets]]: bảng raw nhận dữ liệu
+#       table            : tên bảng trong schema raw
+#       required_columns : cột bắt buộc phải có; với file Excel, sheet nào có đủ các cột này
+#                          sẽ được nạp vào bảng đó (sheet không khớp bảng nào thì bỏ qua)
+#       key_columns      : khóa nghiệp vụ dự kiến, dùng khi profiling để đếm trùng khóa
+#       optional         : true nếu file có thể không có sheet cho bảng này
+#
+# Nhờ chọn sheet theo cột thay vì theo tên, loader xử lý được cả file kế hoạch 1 sheet
+# lẫn 2 sheet (hoặc thêm v3 sau này) mà không phải sửa code.
+
+[SRC01]
+description = "Giao dịch bán hàng trực tiếp, mỗi dòng là 1 sản phẩm trong 1 đơn"
+file_name = "SRC01_sales_transactions.csv"
+env_file_id = "FILE_ID_SRC01"
+
+  [[SRC01.targets]]
+  table = "sales_transactions"
+  required_columns = ["order_id", "order_date", "customer_id", "employee_id", "product_id", "quantity", "net_amount", "delivery_status"]
+  key_columns = ["order_id", "product_id"]
+
+[SRC02]
+description = "Chỉ tiêu doanh số theo nhân viên x tháng x phiên bản kế hoạch"
+file_name = "SRC02_sales_target_plan.xlsx"
+env_file_id = "FILE_ID_SRC02"
+
+  [[SRC02.targets]]
+  table = "sales_target_plan"
+  required_columns = ["plan_version", "version_date", "effective_from", "effective_to", "employee_id", "year", "month", "target_revenue"]
+  key_columns = ["employee_id", "year", "month", "plan_version"]
+
+[SRC03]
+description = "Danh mục khách hàng"
+file_name = "SRC03_customer_master.csv"
+env_file_id = "FILE_ID_SRC03"
+
+  [[SRC03.targets]]
+  table = "customer_master"
+  required_columns = ["customer_id", "customer_name", "channel", "region", "join_date", "status"]
+  key_columns = ["customer_id"]
+
+[SRC04]
+description = "Danh mục sản phẩm"
+file_name = "SRC04_product_master.xlsx"
+env_file_id = "FILE_ID_SRC04"
+
+  [[SRC04.targets]]
+  table = "product_master"
+  required_columns = ["product_id", "product_name", "category", "unit_price", "cost_price"]
+  key_columns = ["product_id"]
+
+[SRC05]
+description = "Đơn hàng của nhà phân phối, mỗi dòng là 1 sản phẩm trong 1 đơn"
+file_name = "SRC05_distributor_orders.xlsx"
+env_file_id = "FILE_ID_SRC05"
+
+  [[SRC05.targets]]
+  table = "distributor_orders"
+  required_columns = ["order_id", "order_date", "distributor_id", "product_id", "qty_ordered", "qty_delivered", "expected_delivery_date", "actual_delivery_date", "delivery_status"]
+  key_columns = ["order_id", "product_id"]
+
+[SRC06]
+description = "Danh mục nhà phân phối"
+file_name = "SRC06_distributor_master.csv"
+env_file_id = "FILE_ID_SRC06"
+
+  [[SRC06.targets]]
+  table = "distributor_master"
+  required_columns = ["distributor_id", "distributor_name", "tier", "channel", "region", "assigned_supervisor_id"]
+  key_columns = ["distributor_id"]
+
+[SRC07]
+description = "Nhân viên: sheet v1 (đầu năm), v2 (điều chỉnh 01/07) và Change_Log"
+file_name = "SRC07_employee_master.xlsx"
+env_file_id = "FILE_ID_SRC07"
+
+  # Sheet v1 và v2 cùng cấu trúc nên nạp chung một bảng, phân biệt bằng cột version.
+  [[SRC07.targets]]
+  table = "employee_master"
+  required_columns = ["employee_id", "full_name", "position", "region", "team", "status", "version", "effective_date"]
+  key_columns = ["employee_id", "version"]
+
+  [[SRC07.targets]]
+  table = "employee_change_log"
+  required_columns = ["employee_id", "change_type", "effective_date", "old_region", "new_region"]
+  key_columns = ["employee_id", "effective_date"]
+  optional = true
+
+[SRC08]
+description = "Phân công khách hàng cho nhân viên (địa bàn)"
+file_name = "SRC08_territory_mapping.xlsx"
+env_file_id = "FILE_ID_SRC08"
+
+  [[SRC08.targets]]
+  table = "territory_mapping"
+  required_columns = ["territory_id", "employee_id", "customer_id", "effective_date", "expiry_date"]
+  key_columns = ["territory_id"]
+
+[SRC09]
+description = "Phiếu trả hàng, nối về dòng bán gốc qua original_order_id + product_id"
+file_name = "SRC09_return_transactions.csv"
+env_file_id = "FILE_ID_SRC09"
+
+  [[SRC09.targets]]
+  table = "return_transactions"
+  required_columns = ["return_id", "original_order_id", "return_date", "product_id", "return_quantity", "return_amount", "status"]
+  key_columns = ["return_id"]
+
+[SRC10]
+description = "Chương trình khuyến mãi"
+file_name = "SRC10_promotion_program.xlsx"
+env_file_id = "FILE_ID_SRC10"
+
+  [[SRC10.targets]]
+  table = "promotion_program"
+  required_columns = ["promotion_id", "promotion_name", "start_date", "end_date", "applicable_products", "actual_cost_vnd"]
+  key_columns = ["promotion_id"]

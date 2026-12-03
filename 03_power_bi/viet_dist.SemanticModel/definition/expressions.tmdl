@@ -1,0 +1,14 @@
+expression PG_Server = "localhost:5432" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 0949aed1-eb65-54a2-b65f-b03693eac877
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+
+expression PG_Database = "vietdist_dw_fix" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 0d981f4c-fc2f-57d9-8ef9-1a5bb76d91e6
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+

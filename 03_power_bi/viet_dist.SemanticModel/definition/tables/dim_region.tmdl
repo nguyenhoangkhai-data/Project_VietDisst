@@ -1,0 +1,40 @@
+table dim_region
+	lineageTag: 58c9d671-f0ee-5029-89d3-42394605fb10
+
+	column region
+		dataType: string
+		lineageTag: ef20e0cd-5f2b-50bd-9072-18a1ffcc9d0e
+		summarizeBy: none
+		sourceColumn: region
+		sortByColumn: region_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column region_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e090b680-b504-53f5-b49c-7dacfbac1109
+		summarizeBy: none
+		sourceColumn: region_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_region = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_dim_region"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"region", type text},
+					        {"region_sort", Int64.Type}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+

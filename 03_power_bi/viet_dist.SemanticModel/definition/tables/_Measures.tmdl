@@ -1,0 +1,1366 @@
+table _Measures
+	lineageTag: 092324aa-1c74-5992-bd1b-c7460c200143
+
+	/// Revenue after discount of Delivered lines, by order date
+	measure 'Delivered Revenue' = CALCULATE ( SUM ( fact_sales[net_amount] ), fact_sales[is_delivered] = TRUE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: 136d0576-f7e2-5127-982d-025ebf2337b1
+
+	/// Value of returns with processed status, by return date
+	measure 'Processed Returns' = CALCULATE ( SUM ( fact_returns[return_amount] ), fact_returns[is_processed] = TRUE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: a185f745-c433-515d-a418-002b71d56a1c
+
+	/// Returns without a decision yet: not deducted from revenue, tracked as a risk
+	measure 'Pending Returns' = CALCULATE ( SUM ( fact_returns[return_amount] ), fact_returns[status] = "Đang xử lý" )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: 32857bf9-513d-5bb1-8c67-07723f693652
+
+	/// BRD: Net Revenue = Gross Revenue − Returns
+	measure 'Net Revenue' = [Delivered Revenue] - [Processed Returns]
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: cd42f885-3d95-56a7-a448-cdbdff4d4292
+
+	measure 'Orders' = CALCULATE ( DISTINCTCOUNT ( fact_sales[order_id] ), fact_sales[is_cancelled] = FALSE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: eae8fbd1-4579-5300-9bd3-bc1e265ea653
+
+	/// BRD: customers with a non-cancelled transaction in the period
+	measure 'Active Customers' = CALCULATE ( DISTINCTCOUNT ( fact_sales[customer_key] ), fact_sales[is_cancelled] = FALSE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: c38ef570-4d93-5d0f-988d-830cd145f1d4
+
+	measure 'Promo Revenue' = CALCULATE ( [Delivered Revenue], fact_sales[is_promo_period] = TRUE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: 02d74dcf-0aff-5633-9c62-96574bc44f3c
+
+	/// BRD BR-A-01: returned quantity (processed returns, by return date)
+	measure 'Return Quantity' = CALCULATE ( SUM ( fact_returns[return_quantity] ), fact_returns[is_processed] = TRUE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: 3059e315-6caa-5488-a067-1f66f990d099
+
+	measure 'Quantity Sold' = CALCULATE ( SUM ( fact_sales[quantity] ), fact_sales[is_delivered] = TRUE () )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: 276de93b-ca7d-5072-b02f-f24b615ceec0
+
+	/// BRD BR-A-03: revenue of products outside promotion periods
+	measure 'Non-Promo Revenue' = [Delivered Revenue] - [Promo Revenue]
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: 73a16c53-6803-5789-b722-777327ffb48e
+
+	measure '% Promo Revenue' = DIVIDE ( [Promo Revenue], [Delivered Revenue] )
+		formatString: 0.0%
+		displayFolder: 1. Direct Sales
+		lineageTag: 5124a43f-c08f-5db2-97cb-9a1e6dbb916d
+
+	measure 'Net Revenue H1' = CALCULATE ( [Net Revenue], dim_date[calendar_month] <= 6 )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: f91f5c93-42d2-5e34-8618-7e7fdbf45045
+
+	measure 'Net Revenue H2' = CALCULATE ( [Net Revenue], dim_date[calendar_month] >= 7 )
+		formatString: #,##0
+		displayFolder: 1. Direct Sales
+		lineageTag: ca85d68f-04b4-59a6-89f5-cecf0a706dda
+
+	measure '% Change H2 vs H1' = DIVIDE ( [Net Revenue H2] - [Net Revenue H1], [Net Revenue H1] )
+		formatString: 0.0%
+		displayFolder: 1. Direct Sales
+		lineageTag: 4b3f696b-b78c-5ed8-9e86-8ccbb8130516
+
+	/// TRUE when the viewer filters by product or category: targets are set per employee, not per product
+	measure 'Is Product Filtered' =
+			ISFILTERED ( dim_products[product_label] ) || ISFILTERED ( dim_products[category] )
+			    || ISFILTERED ( dim_products[sub_category] ) || ISFILTERED ( dim_products[product_id] )
+		displayFolder: 2. Targets and Forecast
+		lineageTag: d0552bf0-e942-598f-8195-77e8f3f847ed
+
+	/// Revenue target of the version selected in the slicer; defaults to the latest version in effect for each month (BRD: latest version). Blank when filtered by product (targets are set per employee) and at week or day level (targets are monthly)
+	measure 'Target' =
+			VAR v = SELECTEDVALUE ( 'Plan Version'[Version], "Latest (current)" )
+			VAR belowMonth = ISINSCOPE ( dim_date[week_label] ) || ISINSCOPE ( dim_date[date] )
+			RETURN
+			    IF (
+			        [Is Product Filtered] || belowMonth,
+			        BLANK (),
+			        IF (
+			            v = "Latest (current)",
+			            CALCULATE ( SUM ( fact_targets[target_revenue] ), fact_targets[is_effective] = TRUE () ),
+			            CALCULATE ( SUM ( fact_targets[target_revenue] ), fact_targets[plan_version] = v )
+			        )
+			    )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: d9e948ec-7316-5c01-b7ca-fcc0926a046f
+
+	/// Latest plan in effect for each month, independent of the Plan Version slicer
+	measure 'Current Target' =
+			IF (
+			    [Is Product Filtered],
+			    BLANK (),
+			    CALCULATE ( SUM ( fact_targets[target_revenue] ), fact_targets[is_effective] = TRUE () )
+			)
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 2edc7b87-1348-5606-9b2f-7c7a0aae57a3
+
+	/// Target of the first version (initial plan, v1); stays correct when v3 or v4 is added
+	measure 'Initial Target' =
+			VAR firstVersion = CALCULATE ( MIN ( fact_targets[version_number] ), REMOVEFILTERS ( fact_targets ) )
+			RETURN
+			    IF (
+			        [Is Product Filtered],
+			        BLANK (),
+			        CALCULATE ( SUM ( fact_targets[target_revenue] ), fact_targets[version_number] = firstVersion )
+			    )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: e6d0f399-9dc2-59ae-ad7c-66c45e96bd03
+
+	/// Positive = the current plan is higher than the initial plan
+	measure 'Current vs Initial Target' =
+			IF (
+			    ISBLANK ( [Current Target] ) && ISBLANK ( [Initial Target] ),
+			    BLANK (),
+			    [Current Target] - [Initial Target]
+			)
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 200701dc-b6bb-5c04-80da-39f3f316187a
+
+	/// Total target of the version in context (used in the version history table)
+	measure 'Target by Version' = IF ( [Is Product Filtered], BLANK (), SUM ( fact_targets[target_revenue] ) )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 2e59a6e0-aad4-57a4-9a52-f71375ed3f64
+
+	/// No limit on the number of versions (BR-A-02)
+	measure 'Plan Versions' = DISTINCTCOUNT ( fact_targets[plan_version] )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: a30b243c-3b18-53b9-9511-8d2c2a1fcea8
+
+	measure 'Latest Version' =
+			VAR lastNumber = MAX ( fact_targets[version_number] )
+			RETURN
+			    CALCULATE ( MAX ( fact_targets[plan_version] ), fact_targets[version_number] = lastNumber )
+		displayFolder: 2. Targets and Forecast
+		lineageTag: ee95b6ee-2644-5934-ba03-b8c19190acc4
+
+	measure 'Version Issue Date' = MIN ( fact_targets[version_date] )
+		formatString: dd/MM/yyyy
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 728fdb46-a096-5b78-b640-8bd9dbb59b65
+
+	measure 'Effective From' = MIN ( fact_targets[effective_from] )
+		formatString: dd/MM/yyyy
+		displayFolder: 2. Targets and Forecast
+		lineageTag: b4fcb6be-d8c1-5b35-938c-b0eb6aba26b6
+
+	measure 'Effective To' = MAX ( fact_targets[effective_to] )
+		formatString: dd/MM/yyyy
+		displayFolder: 2. Targets and Forecast
+		lineageTag: ae7c16f7-17ec-540d-8837-d6b3e0fc66dd
+
+	measure 'Employees with Target' = DISTINCTCOUNT ( fact_targets[employee_id] )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: a4f04676-b322-5ba7-890c-2e284ddec488
+
+	/// Number of months in which the version is the plan in effect
+	measure 'Months Applied' = CALCULATE ( DISTINCTCOUNT ( fact_targets[month_start_date] ), fact_targets[is_effective] = TRUE () )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 1c534678-a794-5a4a-9728-77ed8ce2d311
+
+	/// Net revenue of the months in which the selected version has a target (for example v2: months 7–12), so actuals and targets cover the same period when comparing versions. Equals Net Revenue for 'Latest (current)'
+	measure 'Net Revenue (version period)' =
+			VAR v = SELECTEDVALUE ( 'Plan Version'[Version], "Latest (current)" )
+			RETURN
+			    IF (
+			        v = "Latest (current)",
+			        [Net Revenue],
+			        CALCULATE (
+			            [Net Revenue],
+			            TREATAS (
+			                CALCULATETABLE ( VALUES ( fact_targets[month_start_date] ), fact_targets[plan_version] = v ),
+			                dim_date[month_start_date]
+			            )
+			        )
+			    )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 3a73b352-ebbd-5161-8b2c-a368254a09f9
+
+	/// BRD: Actual ÷ Target, blank on division by zero. When a specific version is selected, only revenue of months with a target in that version counts
+	measure '% Achievement' = DIVIDE ( [Net Revenue (version period)], [Target] )
+		formatString: 0.0%
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 6a13b79e-f275-575b-9b55-2a2ac129c92d
+
+	/// BRD BR-A-01: comparison with the initial plan without changing the slicer; only months with a target in the initial plan count
+	measure '% Achievement vs Initial Plan' =
+			VAR firstVersion = CALCULATE ( MIN ( fact_targets[version_number] ), REMOVEFILTERS ( fact_targets ) )
+			VAR actual =
+			    CALCULATE (
+			        [Net Revenue],
+			        TREATAS (
+			            CALCULATETABLE ( VALUES ( fact_targets[month_start_date] ), fact_targets[version_number] = firstVersion ),
+			            dim_date[month_start_date]
+			        )
+			    )
+			RETURN
+			    DIVIDE ( actual, [Initial Target] )
+		formatString: 0.0%
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 82723521-24ca-5156-b8af-0fbab85e6bdb
+
+	/// Positive = still missing versus target
+	measure 'Shortfall' = IF ( ISBLANK ( [Target] ), BLANK (), [Target] - [Net Revenue (version period)] )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 38cf25a4-56ad-5807-a646-03905f66c37e
+
+	/// Green = on target, red = below target (BRD BR-A-01)
+	measure 'Status Color' = IF ( ISBLANK ( [% Achievement] ), BLANK (), IF ( [% Achievement] >= 1, "#1B7F3B", "#C62828" ) )
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 742697f0-44aa-5b81-8185-73b2ef81ece5
+
+	measure 'Color vs Initial Plan' =
+			VAR p = [% Achievement vs Initial Plan]
+			RETURN
+			    IF ( ISBLANK ( p ), BLANK (), IF ( p >= 1, "#1B7F3B", "#C62828" ) )
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 021ce2d5-70be-5771-ab4f-1eca649b2493
+
+	/// Arrow shown with the color so that color-blind viewers can read it
+	measure 'Status Symbol' = IF ( ISBLANK ( [% Achievement] ), BLANK (), IF ( [% Achievement] >= 1, "▲ On target", "▼ Below target" ) )
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 5ac1b924-9d8b-535f-b38d-b42908399300
+
+	measure 'Version in Effect' =
+			VAR versions =
+			    CALCULATETABLE ( VALUES ( fact_targets[plan_version] ), fact_targets[is_effective] = TRUE () )
+			RETURN
+			    CONCATENATEX ( versions, fact_targets[plan_version], ", ", fact_targets[plan_version], ASC )
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 6eb802f7-53af-5f2d-85c0-d6bfe96b1eaf
+
+	/// Simulated reporting date (static 2024 data); no selection = last date of the data
+	measure 'Reporting Date' = MAX ( 'Report Date'[Date] )
+		formatString: dd/MM/yyyy
+		displayFolder: 2. Targets and Forecast
+		lineageTag: ba883387-1737-52aa-a520-ad5fa52110c2
+
+	/// Linear extrapolation to the end of the month of the reporting date (BRD BR-A-01)
+	measure 'Month-End Forecast' =
+			VAR d = [Reporting Date]
+			VAR mStart = DATE ( YEAR ( d ), MONTH ( d ), 1 )
+			VAR mEnd = EOMONTH ( d, 0 )
+			VAR luyKeThang = CALCULATE ( [Net Revenue], DATESBETWEEN ( dim_date[date], mStart, d ) )
+			VAR elapsed = DATEDIFF ( mStart, d, DAY ) + 1
+			VAR total = DATEDIFF ( mStart, mEnd, DAY ) + 1
+			RETURN
+			    DIVIDE ( luyKeThang, elapsed ) * total
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 4ee64f9c-b804-5fa1-a14e-068006d3aca8
+
+	measure 'Reporting Month Target' =
+			VAR d = [Reporting Date]
+			RETURN
+			    CALCULATE ( [Target], DATESBETWEEN ( dim_date[date], DATE ( YEAR ( d ), MONTH ( d ), 1 ), EOMONTH ( d, 0 ) ) )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 9f652f2b-9ef1-5d89-972f-f261a71562cb
+
+	measure '% Forecast Achievement (month)' = DIVIDE ( [Month-End Forecast], [Reporting Month Target] )
+		formatString: 0.0%
+		displayFolder: 2. Targets and Forecast
+		lineageTag: f2c766b5-86b3-51bf-bd15-a22ced1f6970
+
+	measure 'Quarter-End Forecast' =
+			VAR d = [Reporting Date]
+			VAR qStart = DATE ( YEAR ( d ), ( QUARTER ( d ) - 1 ) * 3 + 1, 1 )
+			VAR qEnd = EOMONTH ( qStart, 2 )
+			VAR luyKeQuy = CALCULATE ( [Net Revenue], DATESBETWEEN ( dim_date[date], qStart, d ) )
+			RETURN
+			    DIVIDE ( luyKeQuy, DATEDIFF ( qStart, d, DAY ) + 1 ) * ( DATEDIFF ( qStart, qEnd, DAY ) + 1 )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 1a5dcbc5-1584-5c9e-a15e-3e76ad9656b2
+
+	measure 'Reporting Quarter Target' =
+			VAR d = [Reporting Date]
+			VAR qStart = DATE ( YEAR ( d ), ( QUARTER ( d ) - 1 ) * 3 + 1, 1 )
+			RETURN
+			    CALCULATE ( [Target], DATESBETWEEN ( dim_date[date], qStart, EOMONTH ( qStart, 2 ) ) )
+		formatString: #,##0
+		displayFolder: 2. Targets and Forecast
+		lineageTag: baacf3de-e9e5-52c1-b99f-6f57f0e28c30
+
+	measure '% Forecast Achievement (quarter)' = DIVIDE ( [Quarter-End Forecast], [Reporting Quarter Target] )
+		formatString: 0.0%
+		displayFolder: 2. Targets and Forecast
+		lineageTag: 17edf8f5-06db-5c8c-bc11-18331a0ecb02
+
+	/// First day of the month, quarter, calendar year or fiscal year of the reporting date, by row of the Period Comparison table
+	measure 'Comparison Start Date' =
+			VAR d = [Reporting Date]
+			VAR k = SELECTEDVALUE ( 'Period Comparison'[Order] )
+			RETURN
+			    SWITCH (
+			        k,
+			        1, DATE ( YEAR ( d ), MONTH ( d ), 1 ),
+			        2, DATE ( YEAR ( d ), ( QUARTER ( d ) - 1 ) * 3 + 1, 1 ),
+			        3, DATE ( YEAR ( d ), 1, 1 ),
+			        4, IF ( MONTH ( d ) >= 9, DATE ( YEAR ( d ), 9, 1 ), DATE ( YEAR ( d ) - 1, 9, 1 ) )
+			    )
+		formatString: dd/MM/yyyy
+		displayFolder: 3. Time
+		lineageTag: 3dc75cc3-d343-5e87-9f3f-82a40dcfec8e
+
+	/// Net revenue from the start of the comparison period to the reporting date
+	measure 'Period Revenue' =
+			VAR startD = [Comparison Start Date]
+			RETURN
+			    IF ( ISBLANK ( startD ), BLANK (), CALCULATE ( [Net Revenue], DATESBETWEEN ( dim_date[date], startD, [Reporting Date] ) ) )
+		formatString: #,##0
+		displayFolder: 3. Time
+		lineageTag: 35fa508d-f2e2-5694-8e0e-b4ba23d78eac
+
+	/// Same date range of the prior year; EDATE moves 29/02 to 28/02 (BRD: the prior year ends on the 28th)
+	measure 'Prior-Year Revenue' =
+			VAR startD = [Comparison Start Date]
+			VAR endD = [Reporting Date]
+			RETURN
+			    IF (
+			        ISBLANK ( startD ),
+			        BLANK (),
+			        CALCULATE ( [Net Revenue], DATESBETWEEN ( dim_date[date], EDATE ( startD, -12 ), EDATE ( endD, -12 ) ) )
+			    )
+		formatString: #,##0
+		displayFolder: 3. Time
+		lineageTag: 57f678fb-22a5-56d5-840d-ee97d9b2ec23
+
+	measure 'YoY Growth' =
+			VAR ly = [Prior-Year Revenue]
+			RETURN
+			    IF ( ISBLANK ( ly ), BLANK (), DIVIDE ( [Period Revenue] - ly, ly ) )
+		formatString: 0.0%
+		displayFolder: 3. Time
+		lineageTag: 4f6c1c5b-f101-529e-8a4d-6efe0f18452c
+
+	measure 'YoY Growth (display)' =
+			IF (
+			    ISBLANK ( [Prior-Year Revenue] ),
+			    "No data",
+			    FORMAT ( [YoY Growth], "+0.0%;-0.0%;0.0%", "en-US" )
+			)
+		displayFolder: 3. Time
+		lineageTag: 34e65ccc-11ab-57c9-a8b0-f0c5389c85c6
+
+	/// Distributor order value from the start of the comparison period to the reporting date (BR-B-01)
+	measure 'Period Order Value' =
+			VAR startD = [Comparison Start Date]
+			RETURN
+			    IF ( ISBLANK ( startD ), BLANK (), CALCULATE ( [Order Value], DATESBETWEEN ( dim_date[date], startD, [Reporting Date] ) ) )
+		formatString: #,##0
+		displayFolder: 3. Time
+		lineageTag: d4ae18ca-02f9-5a08-ba29-59c7be8bf9b6
+
+	measure 'Prior-Year Order Value' =
+			VAR startD = [Comparison Start Date]
+			VAR endD = [Reporting Date]
+			RETURN
+			    IF (
+			        ISBLANK ( startD ),
+			        BLANK (),
+			        CALCULATE ( [Order Value], DATESBETWEEN ( dim_date[date], EDATE ( startD, -12 ), EDATE ( endD, -12 ) ) )
+			    )
+		formatString: #,##0
+		displayFolder: 3. Time
+		lineageTag: e8b75dde-a021-55fb-9019-d3e015ecdb5a
+
+	measure 'Order Value YoY Growth (display)' =
+			VAR ly = [Prior-Year Order Value]
+			RETURN
+			    IF (
+			        ISBLANK ( ly ),
+			        "No data",
+			        FORMAT ( DIVIDE ( [Period Order Value] - ly, ly ), "+0.0%;-0.0%;0.0%", "en-US" )
+			    )
+		displayFolder: 3. Time
+		lineageTag: c0598d9d-1c31-5153-a6c2-6fa429a426e7
+
+	/// Customers who joined from 01/01/2024 and placed their first order in the period
+	measure 'New Customers' =
+			VAR minD = MIN ( dim_date[date] )
+			VAR maxD = MAX ( dim_date[date] )
+			RETURN
+			    CALCULATE (
+			        DISTINCTCOUNT ( fact_sales[customer_key] ),
+			        fact_sales[is_cancelled] = FALSE (),
+			        dim_customers[is_new_customer] = TRUE (),
+			        dim_customers[first_order_date] >= minD,
+			        dim_customers[first_order_date] <= maxD
+			    )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 4d20beb5-30b7-5657-b072-efb1c72ed0a6
+
+	/// Customers active in the period who are not new
+	measure 'Returning Customers' = [Active Customers] - [New Customers]
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 6819ae3f-a6bf-5b61-8262-17304a8da5f5
+
+	/// Customers who bought before but have no order in the 90 days up to the reporting date
+	measure 'Churned Customers (90 days)' =
+			VAR d = [Reporting Date]
+			VAR buyers =
+			    CALCULATETABLE (
+			        VALUES ( fact_sales[customer_key] ),
+			        REMOVEFILTERS ( dim_date ),
+			        fact_sales[is_cancelled] = FALSE (),
+			        fact_sales[order_date] <= d
+			    )
+			RETURN
+			    COUNTROWS (
+			        FILTER (
+			            buyers,
+			            VAR lastD =
+			                CALCULATE (
+			                    MAX ( fact_sales[order_date] ),
+			                    REMOVEFILTERS ( dim_date ),
+			                    fact_sales[is_cancelled] = FALSE (),
+			                    fact_sales[order_date] <= d
+			                )
+			            RETURN DATEDIFF ( lastD, d, DAY ) >= 90
+			        )
+			    )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 2abf4b04-0f19-52f4-a599-7cb6065aa125
+
+	measure 'Last Purchase Date' =
+			VAR d = [Reporting Date]
+			RETURN
+			    CALCULATE ( MAX ( fact_sales[order_date] ), REMOVEFILTERS ( dim_date ), fact_sales[is_cancelled] = FALSE (), fact_sales[order_date] <= d )
+		formatString: dd/MM/yyyy
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 1e094eec-57d3-5883-be0b-fae2443ad06a
+
+	measure 'Days Since Purchase' =
+			VAR lastD = [Last Purchase Date]
+			RETURN
+			    IF ( ISBLANK ( lastD ), BLANK (), DATEDIFF ( lastD, [Reporting Date], DAY ) )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 53ea73b6-48cd-5e3d-94bf-54abcda189b9
+
+	measure 'Top 20% Customer Revenue Share' =
+			VAR tbl =
+			    FILTER ( ADDCOLUMNS ( VALUES ( dim_customers[customer_key] ), "@r", [Net Revenue] ), [@r] > 0 )
+			VAR k = ROUNDUP ( COUNTROWS ( tbl ) * 0.2, 0 )
+			VAR topK = TOPN ( k, tbl, [@r], DESC )
+			RETURN
+			    DIVIDE ( SUMX ( topK, [@r] ), SUMX ( tbl, [@r] ) )
+		formatString: 0.0%
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 1956d971-add2-550f-9c77-05970a9d4768
+
+	measure 'Cumulative Share (Pareto)' =
+			VAR cur = [Net Revenue]
+			VAR tbl = ADDCOLUMNS ( ALLSELECTED ( dim_customers ), "@r", [Net Revenue] )
+			RETURN
+			    IF ( ISBLANK ( cur ), BLANK (), DIVIDE ( SUMX ( FILTER ( tbl, [@r] >= cur ), [@r] ), SUMX ( tbl, [@r] ) ) )
+		formatString: 0.0%
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 73a52162-033c-5a92-b3fa-9fccf712ba33
+
+	/// Number of customers shown in the top customers table (10, 20 or 50)
+	measure 'Selected Top N' = SELECTEDVALUE ( 'Top N'[N], 20 )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 86cd09ca-8f12-50a2-9f8f-d7d598f670b8
+
+	/// Rank by net revenue within the selected customers
+	measure 'Customer Rank' =
+			IF (
+			    ISBLANK ( [Net Revenue] ),
+			    BLANK (),
+			    RANKX ( ALLSELECTED ( dim_customers ), [Net Revenue], , DESC )
+			)
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 1a739091-8ab3-5700-ab44-6f9bc4e50182
+
+	measure 'Customer Rank Top N' = IF ( [Customer Rank] <= [Selected Top N], [Customer Rank] )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 79da5ee8-e2f2-560f-b315-b2c60ffa8332
+
+	measure 'Net Revenue Top N (m)' = IF ( [Customer Rank] <= [Selected Top N], [Net Revenue (m)] )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 0f8e5621-d803-505f-a14c-738a4c4ab2c5
+
+	measure 'Cumulative Share Top N' = IF ( [Customer Rank] <= [Selected Top N], [Cumulative Share (Pareto)] )
+		formatString: 0.0%
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 00648c12-9b30-535d-a2f7-1ac9466cdc6c
+
+	/// 1 = active product with the lowest revenue in the selected period; unsold products count as 0; discontinued products are excluded
+	measure 'Product Rank Ascending' =
+			VAR p = SELECTEDVALUE ( dim_products[product_label] )
+			VAR st = SELECTEDVALUE ( dim_products[status] )
+			RETURN
+			    IF (
+			        ISBLANK ( p ) || p = "Không xác định" || st = "Discontinued",
+			        BLANK (),
+			        RANKX (
+			            FILTER (
+			                ALLSELECTED ( dim_products ),
+			                dim_products[product_label] <> "Không xác định" && dim_products[status] <> "Discontinued"
+			            ),
+			            COALESCE ( [Net Revenue], 0 ), , ASC
+			        )
+			    )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 3f621a88-3711-5d56-affc-51bed069cd76
+
+	/// BRD BR-A-03: the 10 slowest sellers, including unsold products
+	measure 'Slow Seller Revenue (m)' = IF ( NOT ISBLANK ( [Product Rank Ascending] ) && [Product Rank Ascending] <= 10, COALESCE ( [Net Revenue (m)], 0 ) )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 3ebc3ba4-d415-5ae4-b454-7b5b13a17763
+
+	measure 'Slow Seller Quantity' = IF ( NOT ISBLANK ( [Product Rank Ascending] ) && [Product Rank Ascending] <= 10, COALESCE ( [Quantity Sold], 0 ) )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 29fd5a2c-a4b3-5ec7-8523-199c4b5a3ff0
+
+	measure 'Slow Seller Change H2/H1' = IF ( NOT ISBLANK ( [Product Rank Ascending] ) && [Product Rank Ascending] <= 10, [% Change H2 vs H1] )
+		formatString: 0.0%
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 1fba480d-4746-5802-ad7c-0ced95ecf01d
+
+	/// End date of the employee's period; the period in effect shows 'now'
+	measure 'Effective To (employee)' =
+			VAR d = MAX ( dim_employees[effective_to] )
+			RETURN
+			    IF ( ISBLANK ( d ), BLANK (), IF ( YEAR ( d ) >= 9999, "now", FORMAT ( d, "dd/MM/yyyy" ) ) )
+		displayFolder: 4. Customers and Allocation
+		lineageTag: c0f4f9c3-8db2-5015-a9cb-97ce1803d6d6
+
+	/// Based on the SRC08 assignment table
+	measure 'Assigned Customers' = DISTINCTCOUNT ( bridge_customer_employee[customer_key] )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 06e7d004-ad9f-5860-aca6-663463a1b242
+
+	measure 'Employees with Customers' = CALCULATE ( DISTINCTCOUNT ( dim_employees[employee_id] ), bridge_customer_employee )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 22a4610a-b0d0-50d0-a623-ea18c537c0cb
+
+	measure 'Customers per Employee' = DIVIDE ( [Assigned Customers], [Employees with Customers] )
+		formatString: #,##0.0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 4297090d-0563-5044-a0fd-65a93b538def
+
+	/// Sales staff only (Sales Rep and Senior), excluding Supervisors
+	measure 'Net Revenue (sales reps)' = CALCULATE ( [Net Revenue], KEEPFILTERS ( dim_employees[position_group] = "Sales Rep" ) )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: d48f03a1-3d40-58b8-97e8-11d69450e556
+
+	measure 'Target (sales reps)' = CALCULATE ( [Target], KEEPFILTERS ( dim_employees[position_group] = "Sales Rep" ) )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 8e9bf7a6-8c3a-595c-a2b0-cd013902f0c9
+
+	measure '% Achievement (sales reps)' = DIVIDE ( [Net Revenue (sales reps)], [Target (sales reps)] )
+		formatString: 0.0%
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 85432952-6f61-58ac-808a-58112f556931
+
+	/// What-if [beyond the BRD]: keep the total target of sales reps and split it by number of assigned customers
+	measure 'Target by Customer Count' =
+			VAR totalTarget = CALCULATE ( [Target], REMOVEFILTERS ( dim_employees ), dim_employees[position_group] = "Sales Rep" )
+			VAR totalCustomers = CALCULATE ( [Assigned Customers], REMOVEFILTERS ( dim_employees ), dim_employees[position_group] = "Sales Rep" )
+			VAR customers = CALCULATE ( [Assigned Customers], KEEPFILTERS ( dim_employees[position_group] = "Sales Rep" ) )
+			RETURN
+			    DIVIDE ( totalTarget * customers, totalCustomers )
+		formatString: #,##0
+		displayFolder: 4. Customers and Allocation
+		lineageTag: 8544aad3-b2e9-52f4-a91a-ef0cf1212730
+
+	measure '% Achievement if Split by Customers' = DIVIDE ( [Net Revenue (sales reps)], [Target by Customer Count] )
+		formatString: 0.0%
+		displayFolder: 4. Customers and Allocation
+		lineageTag: c7cd8305-9f01-5668-8b42-00fee2858936
+
+	measure 'Distributor Orders' = DISTINCTCOUNT ( fact_distributor_orders[order_id] )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 24487118-f1ec-5aad-878e-087f0bbcce25
+
+	/// Non-cancelled order lines
+	measure 'Order Lines' = CALCULATE ( COUNTROWS ( fact_distributor_orders ), fact_distributor_orders[is_cancelled] = FALSE () )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 63ea05d4-47c7-5801-a25c-97dc057ca4c5
+
+	measure 'Order Value' = CALCULATE ( SUM ( fact_distributor_orders[ordered_amount] ), fact_distributor_orders[is_cancelled] = FALSE () )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 7dbcf118-9bda-5c2e-936b-ebcadcdcc2b0
+
+	measure 'Delivered Value' = CALCULATE ( SUM ( fact_distributor_orders[delivered_amount] ), fact_distributor_orders[is_cancelled] = FALSE () )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: f7d4c2fb-9eb0-5094-942b-4bfea3335538
+
+	/// Quantity delivered ÷ quantity ordered, excluding Cancelled lines
+	measure 'Quantity Fill Rate' = DIVIDE ( CALCULATE ( SUM ( fact_distributor_orders[qty_delivered] ), fact_distributor_orders[is_cancelled] = FALSE () ), CALCULATE ( SUM ( fact_distributor_orders[qty_ordered] ), fact_distributor_orders[is_cancelled] = FALSE () ) )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: 457795bf-e145-5e3f-a916-921fa22b0090
+
+	/// Lines with actual delivery date ≤ promised date
+	measure '% On-Time Lines' = DIVIDE ( CALCULATE ( COUNTROWS ( fact_distributor_orders ), fact_distributor_orders[is_ontime] = TRUE () ), CALCULATE ( COUNTROWS ( fact_distributor_orders ), fact_distributor_orders[is_cancelled] = FALSE () ) )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: c596a1d9-28d4-585f-a1d8-9d42058508cf
+
+	/// Main KPI of Branch B (BRD 4.1): quantity delivered on time ÷ quantity ordered
+	measure 'On-Time Fill Rate' = DIVIDE ( SUM ( fact_distributor_orders[qty_delivered_ontime] ), CALCULATE ( SUM ( fact_distributor_orders[qty_ordered] ), fact_distributor_orders[is_cancelled] = FALSE () ) )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: c49e397a-74f4-5045-b307-3867bcf0ba45
+
+	measure 'Avg Lead Time (days)' = CALCULATE ( AVERAGE ( fact_distributor_orders[lead_time_days] ), fact_distributor_orders[is_cancelled] = FALSE () )
+		formatString: #,##0.0
+		displayFolder: 5. Distribution
+		lineageTag: 1104d0cc-cfa4-586b-a0f6-d19ee27f2dcb
+
+	measure 'Promised Lead Time' = MAX ( fact_distributor_orders[promised_days] )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 2f25bd59-b907-5f6c-b458-daa14f176d29
+
+	measure 'Active Distributors' = DISTINCTCOUNT ( fact_distributor_orders[distributor_key] )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 9b96c49a-9029-5cc6-a00d-a6d1cb3a655d
+
+	measure 'Days Since Last Order' =
+			VAR d = [Reporting Date]
+			VAR lastD =
+			    CALCULATE ( MAX ( fact_distributor_orders[order_date] ), REMOVEFILTERS ( dim_date ), fact_distributor_orders[order_date] <= d )
+			RETURN
+			    IF ( ISBLANK ( lastD ), BLANK (), DATEDIFF ( lastD, d, DAY ) )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 5104e1e4-c32b-5b8b-83a6-c1bdcb5c2892
+
+	/// BRD BR-B-01: distributors with the highest order value
+	measure 'Distributor Rank by Order Value' =
+			IF (
+			    ISBLANK ( [Order Value] ),
+			    BLANK (),
+			    RANKX ( ALLSELECTED ( dim_distributors ), [Order Value], , DESC )
+			)
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: f16387ea-01d1-5b83-94c6-0932323ed6cb
+
+	/// Distributors with no order for more than 30 days up to the reporting date (BRD BR-B-01)
+	measure 'Distributors Inactive 30 Days' = COUNTROWS ( FILTER ( VALUES ( dim_distributors[distributor_key] ), [Days Since Last Order] > 30 ) )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: b0db69e5-be71-5a85-8b8f-5de000a3219d
+
+	measure 'Delivered Value H1' = CALCULATE ( [Delivered Value], dim_date[calendar_month] <= 6 )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 2d9833cc-e989-566d-8d01-9d8fdb7ccf44
+
+	measure 'Delivered Value H2' = CALCULATE ( [Delivered Value], dim_date[calendar_month] >= 7 )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: f8b0c7ee-b3d1-5200-8078-661a7d4ed906
+
+	measure 'Change H2 vs H1 (distributor)' = DIVIDE ( [Delivered Value H2] - [Delivered Value H1], [Delivered Value H1] )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: 9b31b0df-bd1d-5311-976a-a280b36d5196
+
+	measure 'Distributors Down over 20%' = COUNTROWS ( FILTER ( VALUES ( dim_distributors[distributor_key] ), [Change H2 vs H1 (distributor)] < -0.2 ) )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 06aa44f2-f27a-5806-8f61-17f8ca27953b
+
+	/// BRD BR-B-01 Channel Mix: share of delivered value by channel
+	measure 'Channel Mix' = DIVIDE ( [Delivered Value], CALCULATE ( [Delivered Value], REMOVEFILTERS ( dim_distributors[channel] ) ) )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: ca95ea31-e5ca-5766-8d76-cf9fbd1a2e62
+
+	/// Only has a value when a distributor has not ordered for more than 30 days: used in the alert list (BRD BR-B-01 Inactive Alert)
+	measure 'Days Without Order (alert)' = VAR n = [Days Since Last Order] RETURN IF ( n > 30, n )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: f702a3f5-517c-532f-ab8b-2591f56ca229
+
+	measure 'Prior-Month Delivered Value' = CALCULATE ( [Delivered Value], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 100588cf-a7a5-5a96-a49f-ea1ba921f548
+
+	/// BRD BR-B-02: trend of each distributor over time, not only absolute values
+	measure '% Change vs Prior Month' =
+			VAR cur = [Delivered Value]
+			VAR prev = [Prior-Month Delivered Value]
+			RETURN
+			    IF ( ISBLANK ( cur ) || ISBLANK ( prev ), BLANK (), DIVIDE ( cur - prev, prev ) )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: 47cfdbab-531c-50bb-a248-6a173dc6243e
+
+	/// Delivered value of products during promotions for that channel and region (BRD BR-B-04)
+	measure 'Promo Delivered Value' = CALCULATE ( [Delivered Value], fact_distributor_orders[is_promo_period] = TRUE () )
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: 1cb6bc75-b96e-5c79-8b4d-3bec2eb6fae8
+
+	measure 'Non-Promo Delivered Value' = [Delivered Value] - [Promo Delivered Value]
+		formatString: #,##0
+		displayFolder: 5. Distribution
+		lineageTag: c75eabf5-1f8e-5ece-850e-3c54d30421ba
+
+	/// What-if: on-time fill rate if delivery is promised in n days instead of 2
+	measure 'On-Time Fill Rate by SLA Scenario' =
+			VAR n = SELECTEDVALUE ( 'SLA Scenario'[Promised Days], 2 )
+			RETURN
+			    DIVIDE (
+			        CALCULATE ( SUM ( fact_distributor_orders[qty_delivered] ), fact_distributor_orders[is_cancelled] = FALSE (), fact_distributor_orders[lead_time_days] <= n ),
+			        CALCULATE ( SUM ( fact_distributor_orders[qty_ordered] ), fact_distributor_orders[is_cancelled] = FALSE () )
+			    )
+		formatString: 0.0%
+		displayFolder: 5. Distribution
+		lineageTag: 85585c4b-b37a-5017-9875-e3fb85c20b88
+
+	measure 'Change Color' =
+			VAR x = [% Change vs Prior Month]
+			RETURN
+			    IF ( ISBLANK ( x ), BLANK (), IF ( x >= 0, "#0F7652", "#C62828" ) )
+		displayFolder: 5. Distribution
+		lineageTag: 6e18fa7e-c9fa-59d3-bd08-d2063a67d456
+
+	measure 'Lead Time Color' = IF ( MAX ( fact_distributor_orders[lead_time_days] ) <= [Promised Lead Time], "#0F7652", "#C62828" )
+		displayFolder: 5. Distribution
+		lineageTag: f0fa2be4-a646-5ac6-84ac-84e52e944298
+
+	measure 'Promotions' = DISTINCTCOUNT ( dim_promotions[promotion_id] )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 31679091-de75-5e16-a16a-a4905f83746d
+
+	measure 'Promo Budget' = SUM ( dim_promotions[budget_vnd] )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: abf9c49b-9abd-55be-a177-14e543356f6f
+
+	measure 'Promo Cost' = SUM ( dim_promotions[actual_cost_vnd] )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 02757ca3-485d-55ef-bc4c-5fd7ac1da03c
+
+	measure 'Sales During Promo' = SUM ( promotion_effect[revenue_during] )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 57c9f50f-d038-5b83-99bd-ed562dc010a6
+
+	measure 'Sales Before Promo' = SUM ( promotion_effect[revenue_before] )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 2140dd13-81c7-5863-b967-dc9315c662a5
+
+	/// Average daily sales during the promotion versus before it (only promotions with enough prior data)
+	measure 'Uplift %' =
+			
+			VAR vSoSanh =
+			    FILTER ( promotion_effect, promotion_effect[is_comparable] = TRUE () )
+			VAR vTrongKy =
+			    SUMX ( vSoSanh, promotion_effect[avg_daily_during] )
+			VAR vTruocKy =
+			    SUMX ( vSoSanh, promotion_effect[avg_daily_before] )
+			RETURN
+			    DIVIDE ( vTrongKy - vTruocKy, vTruocKy )
+		formatString: 0.0%
+		displayFolder: 6. Promotions
+		lineageTag: b54666c4-cea2-5ba5-803d-16be44d682d0
+
+	/// Number of promotions that apply to the product (through the bridge table)
+	measure 'Promotions Applied' = DISTINCTCOUNT ( bridge_promotion_product[promotion_key] )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 07cec11a-b7d5-53f9-a0aa-548d9a74bb35
+
+	/// BRD BR-B-04: products that belong to several promotions
+	measure 'Promotions Applied (2+)' = VAR n = [Promotions Applied] RETURN IF ( n >= 2, n )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 2f4fffe0-9a9b-5965-8361-89ab54f85df3
+
+	measure 'Promotion List' =
+			IF (
+			    [Promotions Applied] >= 2,
+			    CONCATENATEX (
+			        VALUES ( bridge_promotion_product[promotion_key] ),
+			        LOOKUPVALUE ( dim_promotions[promotion_id], dim_promotions[promotion_key], bridge_promotion_product[promotion_key] ),
+			        ", "
+			    )
+			)
+		displayFolder: 6. Promotions
+		lineageTag: f1f0a166-4b91-5a69-8542-eb5d79dcace0
+
+	measure 'Median Uplift' = MEDIANX ( FILTER ( promotion_effect, promotion_effect[is_comparable] = TRUE () ), promotion_effect[uplift_pct] ) / 100
+		formatString: 0.0%
+		displayFolder: 6. Promotions
+		lineageTag: 4861c2b5-18b1-5348-b655-e9ca53cda71d
+
+	measure 'Incremental Sales' = CALCULATE ( SUM ( promotion_effect[incremental_revenue] ), promotion_effect[is_comparable] = TRUE () )
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: db1d9f9e-95c1-5fcb-88c0-75c3a2132cd3
+
+	/// Incremental sales ÷ actual cost; a preliminary estimate, not a causal measurement
+	measure 'Preliminary ROI' = DIVIDE ( [Incremental Sales], [Promo Cost] )
+		formatString: 0.0%
+		displayFolder: 6. Promotions
+		lineageTag: 745fa529-6ca6-5e78-bb77-4f3db07d227c
+
+	measure 'Selected Promo Channel' = SELECTEDVALUE ( promotion_effect[channel_group], "Both channels" )
+		displayFolder: 6. Promotions
+		lineageTag: a2408832-73bb-532a-aadc-396afb8c1269
+
+	/// Follows the Sales channel slicer; no selection = both channels combined (BR-A-03, BR-B-04)
+	measure 'Promo Sales (selected channel)' =
+			SWITCH (
+			    [Selected Promo Channel],
+			    "Direct Sales", [Promo Revenue],
+			    "Distribution", [Promo Delivered Value],
+			    [Promo Revenue] + [Promo Delivered Value]
+			)
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: 22b5dd9d-9a0d-5bdb-9950-4ea148d6b1e2
+
+	measure 'Non-Promo Sales (selected channel)' =
+			SWITCH (
+			    [Selected Promo Channel],
+			    "Direct Sales", [Non-Promo Revenue],
+			    "Distribution", [Non-Promo Delivered Value],
+			    [Non-Promo Revenue] + [Non-Promo Delivered Value]
+			)
+		formatString: #,##0
+		displayFolder: 6. Promotions
+		lineageTag: c1e608f2-2117-53e8-8a41-d0ca7df06ab3
+
+	measure '% Promo Sales (selected channel)' = DIVIDE ( [Promo Sales (selected channel)], [Promo Sales (selected channel)] + [Non-Promo Sales (selected channel)] )
+		formatString: 0.0%
+		displayFolder: 6. Promotions
+		lineageTag: c06ea787-a2c0-5dcf-bbd4-dc19047525b3
+
+	measure 'Net Revenue (bn)' = DIVIDE ( [Net Revenue], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 8504bcd0-c7fc-5771-a84e-112c340f206f
+
+	measure 'Net Revenue (version period) (bn)' = DIVIDE ( [Net Revenue (version period)], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: b085a8c1-bf4c-5e1c-b043-2557b62533d1
+
+	measure 'Processed Returns (bn)' = DIVIDE ( [Processed Returns], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 9b1a4acd-db7c-52c4-b312-ce045fb34667
+
+	measure 'Pending Returns (bn)' = DIVIDE ( [Pending Returns], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 9f02dfab-99ca-5060-a656-1fe9ad2b79da
+
+	measure 'Target (bn)' = DIVIDE ( [Target], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 199c297b-29ec-53cd-afc2-193d912be922
+
+	measure 'Current Target (bn)' = DIVIDE ( [Current Target], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: eff15c2a-5a93-5a40-a37b-826a35b2a08d
+
+	measure 'Initial Target (bn)' = DIVIDE ( [Initial Target], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 23d131de-1247-532e-ada4-4a270ecce8d9
+
+	measure 'Current vs Initial Target (bn)' = DIVIDE ( [Current vs Initial Target], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: e350e64b-f522-5d59-8c64-475d4e31dcaf
+
+	measure 'Target by Version (bn)' = DIVIDE ( [Target by Version], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: e668ee4e-a582-5e9e-8efe-7bb181e0c0c9
+
+	measure 'Order Value (bn)' = DIVIDE ( [Order Value], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 54d6ac44-bd4f-5f25-a349-3ea0e8d184c8
+
+	measure 'Delivered Value (bn)' = DIVIDE ( [Delivered Value], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 8e805406-3951-557f-b6c6-0c95ab126fc8
+
+	measure 'Promo Cost (bn)' = DIVIDE ( [Promo Cost], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: dbbbbb3a-e85f-560b-915a-c8ffc5a716ad
+
+	measure 'Promo Budget (bn)' = DIVIDE ( [Promo Budget], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 46ac87d0-ef1b-5716-aea6-588ee9ae4ea5
+
+	measure 'Sales During Promo (bn)' = DIVIDE ( [Sales During Promo], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: c4a16c86-6835-5cc1-be52-432a573e901c
+
+	measure 'Incremental Sales (bn)' = DIVIDE ( [Incremental Sales], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: ee781b11-7ccb-5442-9382-a3b0b2cb22e3
+
+	measure 'Net Revenue H1 (bn)' = DIVIDE ( [Net Revenue H1], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 1a047d26-ce39-525e-b39e-6c38353522b9
+
+	measure 'Net Revenue H2 (bn)' = DIVIDE ( [Net Revenue H2], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 38c385b4-7171-5b42-90c8-030463325a78
+
+	measure 'Promo Revenue (bn)' = DIVIDE ( [Promo Revenue], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 2cc1912d-10d0-5b6e-a772-9be013f3c6a2
+
+	measure 'Non-Promo Revenue (bn)' = DIVIDE ( [Non-Promo Revenue], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 51353ab4-892f-59bc-a44a-11e8ae26596d
+
+	measure 'Period Revenue (bn)' = DIVIDE ( [Period Revenue], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: c3f7c4b3-63e2-562c-bc01-ed5a206da400
+
+	measure 'Prior-Year Revenue (bn)' = DIVIDE ( [Prior-Year Revenue], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: fd3a8cbd-f971-5b69-8a07-c3722dd55aa1
+
+	measure 'Period Order Value (bn)' = DIVIDE ( [Period Order Value], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 8034e5c3-3ea2-53ab-925c-32daed745cfc
+
+	measure 'Prior-Year Order Value (bn)' = DIVIDE ( [Prior-Year Order Value], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: aa6376ad-d806-58fe-815f-20d07af7dfcc
+
+	measure 'Promo Sales (selected channel) (bn)' = DIVIDE ( [Promo Sales (selected channel)], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: be37337c-2fcf-5602-8dc0-009b42be68d6
+
+	measure 'Non-Promo Sales (selected channel) (bn)' = DIVIDE ( [Non-Promo Sales (selected channel)], 1000000000 )
+		formatString: #,##0.0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: cd23f979-13f7-51cf-8158-1807fe27a6af
+
+	measure 'Promo Cost (m)' = DIVIDE ( [Promo Cost], 1000000 )
+		formatString: #,##0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 345d0345-b001-5799-baca-79a5c439bcda
+
+	measure 'Sales During Promo (m)' = DIVIDE ( [Sales During Promo], 1000000 )
+		formatString: #,##0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: f46606d3-06bb-5f7a-8daa-ff9e95e9a6da
+
+	measure 'Sales Before Promo (m)' = DIVIDE ( [Sales Before Promo], 1000000 )
+		formatString: #,##0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 1d5af446-050a-52bb-8bf8-b88b7fc3812a
+
+	measure 'Net Revenue (m)' = DIVIDE ( [Net Revenue], 1000000 )
+		formatString: #,##0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 234db1fa-d9c0-5e26-b57d-e690b29f16c4
+
+	measure 'Delivered Value (m)' = DIVIDE ( [Delivered Value], 1000000 )
+		formatString: #,##0
+		displayFolder: 7. Display (VND bn, m)
+		lineageTag: 05b71674-df7d-5f16-85b6-364e7204ce82
+
+	measure 'Largest Shortfall Region' =
+			VAR t = FILTER ( ADDCOLUMNS ( VALUES ( dim_employees[region] ), "@gap", [Shortfall] ), NOT ISBLANK ( [@gap] ) && dim_employees[region] <> "Không xác định" )
+			RETURN
+			    MAXX ( TOPN ( 1, t, [@gap], DESC ), dim_employees[region] )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 2b3ab100-44f2-5fc7-91b1-329314e546d2
+
+	measure 'Title P1' =
+			"Direct sales reach " & FORMAT ( [% Achievement], "0.0%", "en-US" )
+			    & " of plan; the distribution channel delivers only " & FORMAT ( [% On-Time Lines], "0.0%", "en-US" )
+			    & " of lines on time"
+		displayFolder: 8. Titles and Notes
+		lineageTag: a8f06b3b-2e74-5ba9-9284-991f3b132f2e
+
+	measure 'Title P1 Trend' =
+			VAR t = FILTER ( ADDCOLUMNS ( VALUES ( dim_date[year_month_key] ), "@p", [% Achievement] ), NOT ISBLANK ( [@p] ) )
+			RETURN
+			    "Direct sales reach only " & FORMAT ( MINX ( t, [@p] ), "0%", "en-US" ) & "–"
+			        & FORMAT ( MAXX ( t, [@p] ), "0%", "en-US" ) & " of plan every month: the issue is how targets are set, not one period"
+		displayFolder: 8. Titles and Notes
+		lineageTag: de2d8485-6607-5094-87aa-845af2501dc0
+
+	measure 'Title P1 Region' =
+			VAR t = FILTER ( ADDCOLUMNS ( VALUES ( dim_employees[region] ), "@p", [% Achievement] ), NOT ISBLANK ( [@p] ) && dim_employees[region] <> "Không xác định" )
+			VAR best = TOPN ( 1, t, [@p], DESC )
+			VAR worst = TOPN ( 1, t, [@p], ASC )
+			RETURN
+			    MAXX ( best, dim_employees[region] ) & " reaches " & FORMAT ( MAXX ( best, [@p] ), "0%", "en-US" ) & ", "
+			        & MAXX ( worst, dim_employees[region] ) & " only " & FORMAT ( MAXX ( worst, [@p] ), "0%", "en-US" ) & " of plan"
+		displayFolder: 8. Titles and Notes
+		lineageTag: af670078-2902-5fab-93f0-44af2a18b722
+
+	measure 'Title P2' =
+			VAR r = [Largest Shortfall Region]
+			VAR pct = CALCULATE ( [% Achievement], dim_employees[region] = r )
+			VAR share = DIVIDE ( CALCULATE ( [Shortfall], dim_employees[region] = r ), [Shortfall] )
+			RETURN
+			    r & " reaches " & FORMAT ( pct, "0.0%", "en-US" ) & " of plan and accounts for " & FORMAT ( share, "0%", "en-US" ) & " of the shortfall"
+		displayFolder: 8. Titles and Notes
+		lineageTag: c9bca05b-8834-5358-862b-eb3898061c97
+
+	measure 'Title P2 Month' =
+			VAR t = FILTER ( ADDCOLUMNS ( VALUES ( dim_date[year_month_key] ), "@p", [% Achievement] ), NOT ISBLANK ( [@p] ) )
+			RETURN
+			    "Actual vs target by month: lowest " & FORMAT ( MINX ( t, [@p] ), "0%", "en-US" )
+			        & ", highest " & FORMAT ( MAXX ( t, [@p] ), "0%", "en-US" ) & " (version in effect shown in the tooltip)"
+		displayFolder: 8. Titles and Notes
+		lineageTag: 6e8f376a-88b9-5c6c-9e57-1cd68e5e7fea
+
+	measure 'Title P2 Employee' =
+			VAR d = [Reporting Date]
+			RETURN
+			    "Results and forecast by Region › Team › Employee (forecast as of " & FORMAT ( d, "dd/MM/yyyy" ) & ")"
+		displayFolder: 8. Titles and Notes
+		lineageTag: a7109b46-9b33-53f0-a6d4-c2fa51ea2fb7
+
+	measure 'Title YoY' =
+			VAR d = [Reporting Date]
+			VAR lyYtd =
+			    CALCULATE ( [Net Revenue], DATESBETWEEN ( dim_date[date], DATE ( YEAR ( d ) - 1, 1, 1 ), EDATE ( d, -12 ) ) )
+			RETURN
+			    "Compared with the same period last year, as of " & FORMAT ( d, "dd/MM/yyyy" )
+			        & IF ( ISBLANK ( lyYtd ), ": no data for " & FORMAT ( YEAR ( d ) - 1, "0" ), "" )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 5eb05e09-7f6b-5604-8ee3-d9e18ecd804d
+
+	measure 'Title YoY (distribution)' =
+			VAR d = [Reporting Date]
+			VAR lyYtd =
+			    CALCULATE ( [Order Value], DATESBETWEEN ( dim_date[date], DATE ( YEAR ( d ) - 1, 1, 1 ), EDATE ( d, -12 ) ) )
+			RETURN
+			    "Order value vs the same period last year, as of " & FORMAT ( d, "dd/MM/yyyy" )
+			        & IF ( ISBLANK ( lyYtd ), ": no data for " & FORMAT ( YEAR ( d ) - 1, "0" ), "" )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 5b7d45df-106d-5be6-bb41-57841947fc24
+
+	measure 'Title P2b' =
+			VAR n = [Plan Versions]
+			VAR diff = [Current vs Initial Target (bn)]
+			VAR change =
+			    IF (
+			        ABS ( diff ) < 0.05,
+			        "keeps the total target unchanged",
+			        IF ( diff > 0, "increases by ", "decreases by " ) & FORMAT ( ABS ( diff ), "#,##0.0", "en-US" ) & " bn"
+			    )
+			RETURN
+			    "" & FORMAT ( n, "0" ) & " plan versions; compared with the initial plan, the current one (" & [Latest Version] & ") " & change
+		displayFolder: 8. Titles and Notes
+		lineageTag: 4628b151-5295-581b-8fdf-3653a6aff097
+
+	measure 'Title P2b Difference' =
+			VAR t =
+			    FILTER (
+			        ADDCOLUMNS ( VALUES ( dim_employees[region] ), "@d", [Current vs Initial Target (bn)] ),
+			        NOT ISBLANK ( [@d] ) && dim_employees[region] <> "Không xác định"
+			    )
+			VAR up = TOPN ( 1, t, [@d], DESC )
+			VAR down = TOPN ( 1, t, [@d], ASC )
+			RETURN
+			    "Current plan vs initial plan: " & MAXX ( up, dim_employees[region] ) & " "
+			        & FORMAT ( MAXX ( up, [@d] ), "+#,##0.0;-#,##0.0;0.0", "en-US" ) & " bn, "
+			        & MAXX ( down, dim_employees[region] ) & " " & FORMAT ( MAXX ( down, [@d] ), "+#,##0.0;-#,##0.0;0.0", "en-US" ) & " bn"
+		displayFolder: 8. Titles and Notes
+		lineageTag: cf59182b-f31c-58b0-9aca-23d8cb9bc413
+
+	measure 'Title P3' =
+			VAR t =
+			    FILTER (
+			        ADDCOLUMNS ( VALUES ( dim_employees[region] ), "@c", CALCULATE ( [Customers per Employee], KEEPFILTERS ( dim_employees[position_group] = "Sales Rep" ) ) ),
+			        NOT ISBLANK ( [@c] ) && dim_employees[region] <> "Không xác định"
+			    )
+			RETURN
+			    "Targets are split per head while sales follow customers: customers per employee differ "
+			        & FORMAT ( DIVIDE ( MAXX ( t, [@c] ), MINX ( t, [@c] ) ), "0.0", "en-US" ) & " times between regions"
+		displayFolder: 8. Titles and Notes
+		lineageTag: 6ae3b70b-a0c0-52cc-a45b-308ef1678b64
+
+	measure 'Title P3 What-if' =
+			VAR t =
+			    FILTER (
+			        ADDCOLUMNS ( VALUES ( dim_employees[region] ), "@p", [% Achievement if Split by Customers] ),
+			        NOT ISBLANK ( [@p] ) && dim_employees[region] <> "Không xác định"
+			    )
+			RETURN
+			    "Same total target split by customers: regions reach "
+			        & FORMAT ( MINX ( t, [@p] ), "0%", "en-US" ) & "–" & FORMAT ( MAXX ( t, [@p] ), "0%", "en-US" )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 39c53882-ccf9-5c92-8897-8e5c55821cd1
+
+	measure 'Title P4' =
+			"20% of customers generate " & FORMAT ( [Top 20% Customer Revenue Share], "0.0%", "en-US" ) & " of revenue; "
+			    & FORMAT ( [Churned Customers (90 days)], "#,##0", "en-US" ) & " customers have not bought for 90 days (as of "
+			    & FORMAT ( [Reporting Date], "dd/MM/yyyy" ) & ")"
+		displayFolder: 8. Titles and Notes
+		lineageTag: 35cb0af3-c961-5ad3-bd6e-0558d01b72c7
+
+	measure 'Title P5' =
+			"Delivered " & FORMAT ( [Quantity Fill Rate], "0.0%", "en-US" ) & " of the quantity but only "
+			    & FORMAT ( [% On-Time Lines], "0.0%", "en-US" ) & " of lines on time; on-time fill rate (BRD) "
+			    & FORMAT ( [On-Time Fill Rate], "0.0%", "en-US" )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 54339162-d2f7-57a5-836d-6c3382167b09
+
+	measure 'Title P5 Lead Time' =
+			"Delivery is promised in " & FORMAT ( [Promised Lead Time], "0" ) & " days but the actual lead time averages "
+			    & FORMAT ( [Avg Lead Time (days)], "0.0", "en-US" ) & " days, spread evenly over 1–5 days"
+		displayFolder: 8. Titles and Notes
+		lineageTag: dfc4fdb2-5a82-5145-9f8c-828cf44b9451
+
+	measure 'Title P5 SLA' =
+			VAR at4 = CALCULATE ( [On-Time Fill Rate by SLA Scenario], 'SLA Scenario'[Promised Days] = 4 )
+			RETURN
+			    "If delivery is promised in 4 days, the on-time fill rate reaches " & FORMAT ( at4, "0.0%", "en-US" ) & " (now "
+			        & FORMAT ( [On-Time Fill Rate], "0.0%", "en-US" ) & ")"
+		displayFolder: 8. Titles and Notes
+		lineageTag: d11b62d5-9f7d-5b1a-af24-310a6618503d
+
+	measure 'Title P6' =
+			"Spent " & FORMAT ( [Promo Cost (bn)], "#,##0.0", "en-US" ) & " bn on " & FORMAT ( [Promotions], "0" )
+			    & " promotions; estimated incremental sales " & FORMAT ( [Incremental Sales (bn)], "#,##0.0", "en-US" )
+			    & " bn (preliminary ROI " & FORMAT ( [Preliminary ROI], "0%", "en-US" ) & ")"
+		displayFolder: 8. Titles and Notes
+		lineageTag: 31301b74-9018-5da7-9fd1-42a62cba5e7a
+
+	measure 'Title Employee Detail' = "Journey: " & SELECTEDVALUE ( dim_employees[employee_label], "select an employee on the previous page" )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 76a0bb2f-cb3a-5666-81cc-1b415e5aa12f
+
+	measure 'Title Distributor Detail' = "Details: " & SELECTEDVALUE ( dim_distributors[distributor_label], "select a distributor on the previous page" )
+		displayFolder: 8. Titles and Notes
+		lineageTag: 584af034-a9a6-5afe-a9ac-2c8b2634820a
+
+	measure 'Title P5 On-Time' =
+			VAR t =
+			    FILTER (
+			        ADDCOLUMNS (
+			            CROSSJOIN ( VALUES ( dim_distributors[region] ), VALUES ( dim_distributors[channel] ) ),
+			            "@p", [% On-Time Lines]
+			        ),
+			        NOT ISBLANK ( [@p] ) && dim_distributors[region] <> "Không xác định"
+			    )
+			RETURN
+			    "On-time delivery is only " & FORMAT ( MINX ( t, [@p] ), "0.0%", "en-US" ) & " to " & FORMAT ( MAXX ( t, [@p] ), "0.0%", "en-US" )
+			        & " in every region and channel"
+		displayFolder: 8. Titles and Notes
+		lineageTag: 73c4da5f-c1d8-538c-bba4-d4ce5e95d8e8
+
+	measure 'Title P5 Channel Mix' =
+			VAR t =
+			    FILTER (
+			        ADDCOLUMNS ( VALUES ( dim_distributors[channel] ), "@s", [Channel Mix] ),
+			        NOT ISBLANK ( [@s] ) && dim_distributors[channel] <> "Không xác định"
+			    )
+			RETURN
+			    "Delivered value mix by channel: "
+			        & CONCATENATEX ( t, dim_distributors[channel] & " " & FORMAT ( [@s], "0%", "en-US" ), ", ", [@s], DESC )
+		displayFolder: 8. Titles and Notes
+		lineageTag: e09ab751-a9d6-5eab-a1c2-d09effde8f28
+
+	measure 'Title P5b' =
+			"As of " & FORMAT ( [Reporting Date], "dd/MM/yyyy" ) & ": "
+			    & FORMAT ( COALESCE ( [Distributors Inactive 30 Days], 0 ), "0" ) & " distributors have not ordered for over 30 days; "
+			    & FORMAT ( COALESCE ( [Distributors Down over 20%], 0 ), "0" ) & " distributors dropped over 20% in delivered value in the second half"
+		displayFolder: 8. Titles and Notes
+		lineageTag: 42759ad3-3187-53f9-8148-7f5600a86d50
+
+	measure 'Quantity Delivered to Distributors' = CALCULATE ( SUM ( fact_distributor_orders[qty_delivered] ), fact_distributor_orders[is_cancelled] = FALSE () )
+		formatString: #,##0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: 810b6180-a9e6-552e-ac08-de208b262752
+
+	/// Direct sales quantity delivered + quantity delivered to distributors (excluding cancelled lines)
+	measure 'Quantity Shipped' = COALESCE ( [Quantity Sold], 0 ) + COALESCE ( [Quantity Delivered to Distributors], 0 )
+		formatString: #,##0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: c6184b5f-d7bb-5189-8085-cb37f12caa7e
+
+	measure 'Days in Period' = COUNTROWS ( dim_date )
+		formatString: #,##0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: 836e7432-8bb1-5448-b9c8-a8b4b5e7dca3
+
+	/// Input for Days of Supply = inventory ÷ shipped per day (not available yet, inventory data is missing)
+	measure 'Shipped per Day' = DIVIDE ( [Quantity Shipped], [Days in Period] )
+		formatString: #,##0.0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: b6b6f5a6-3cea-50d3-b8fa-e9585111fc6a
+
+	measure 'Last Shipment Date' =
+			VAR a = CALCULATE ( MAX ( fact_sales[order_date] ), fact_sales[is_delivered] = TRUE () )
+			VAR b = CALCULATE ( MAX ( fact_distributor_orders[order_date] ), fact_distributor_orders[is_cancelled] = FALSE () )
+			RETURN
+			    MAX ( a, b )
+		formatString: dd/MM/yyyy
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: 3b425b06-41c8-562b-8968-2a93349d75a6
+
+	measure 'Products Shipped' = COUNTROWS ( FILTER ( VALUES ( dim_products[product_label] ), [Quantity Shipped] > 0 ) )
+		formatString: #,##0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: e6c59ff2-6265-54c8-89e6-f2ff8cb3f085
+
+	/// 1 = slowest active product in the selected period
+	measure 'Slow Mover Rank' =
+			VAR p = SELECTEDVALUE ( dim_products[product_label] )
+			VAR st = SELECTEDVALUE ( dim_products[status] )
+			RETURN
+			    IF (
+			        ISBLANK ( p ) || p = "Không xác định" || st = "Discontinued",
+			        BLANK (),
+			        RANKX (
+			            FILTER (
+			                ALLSELECTED ( dim_products ),
+			                dim_products[product_label] <> "Không xác định" && dim_products[status] <> "Discontinued"
+			            ),
+			            [Shipped per Day], , ASC
+			        )
+			    )
+		formatString: #,##0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: 0540b232-0044-5dcd-9ce1-7b5bc5f84145
+
+	/// BRD BR-B-03 (slow-moving): the 15 slowest products; only an approximation because inventory data is missing
+	measure 'Shipped per Day (slow movers)' = IF ( NOT ISBLANK ( [Slow Mover Rank] ) && [Slow Mover Rank] <= 15, COALESCE ( [Shipped per Day], 0 ) )
+		formatString: #,##0.0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: ae180a96-33be-5a40-8db8-b6cd7a5e8aab
+
+	measure 'Title B03' =
+			"Average shipment of " & FORMAT ( [Shipped per Day], "#,##0", "en-US" ) & " units/day for "
+			    & FORMAT ( [Products Shipped], "0" ) & " products; without inventory data, days of supply and reorder point cannot be calculated"
+		displayFolder: 8. Titles and Notes
+		lineageTag: e88d6ef5-a060-5683-bbfa-dec62ac5b31b
+
+	measure 'Quantity Shipped (slow movers)' = IF ( NOT ISBLANK ( [Slow Mover Rank] ) && [Slow Mover Rank] <= 15, COALESCE ( [Quantity Shipped], 0 ) )
+		formatString: #,##0
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: 7ad171a5-8b85-5fd4-a35f-b0c39f3775e8
+
+	measure 'Last Shipment Date (slow movers)' = IF ( NOT ISBLANK ( [Slow Mover Rank] ) && [Slow Mover Rank] <= 15, [Last Shipment Date] )
+		formatString: dd/MM/yyyy
+		displayFolder: 9. Inventory and Forecast (BR-B-03)
+		lineageTag: eb17ba1a-b088-5819-8a7f-4fb612d46910
+
+	measure 'New Customers (show 0)' = COALESCE ( [New Customers], 0 )
+		formatString: 0
+		lineageTag: 3ae42db4-c087-42e4-b56f-d3e326dc7dc1
+
+	measure 'Color H2/H1 Distributor' = ```
+			
+			    VAR x = [Change H2 vs H1 (distributor)]
+			    RETURN
+			        IF (
+			            ISBLANK ( x ),
+			            BLANK (),
+			            IF ( x >= 0, "#1B7F3B", "#C62828" )
+			        )
+			```
+		lineageTag: 48c919a7-dda7-47d6-a952-956f3d8d1c27
+
+	measure 'Color H2/H1 Employee' = ```
+			
+			    VAR x = [% Change H2 vs H1]
+			    RETURN
+			        IF (
+			            ISBLANK ( x ),
+			            BLANK (),
+			            IF ( x >= 0, "#1B7F3B", "#C62828" )
+			        )
+			```
+		lineageTag: a5fce91a-9b70-49ce-8add-45df23a3b28a
+
+	column Value
+		isHidden
+		lineageTag: 90b0c04c-1b69-5cbe-92df-7c7283bf6447
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition _Measures = calculated
+		mode: import
+		source = {1}
+
+	annotation PBI_Id = 3a02967b0b7559dfaacba947be4733b5
+

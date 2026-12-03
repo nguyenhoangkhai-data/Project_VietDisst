@@ -1,0 +1,151 @@
+table dim_date
+	lineageTag: 3a8acaf5-6e71-5a03-85ff-9041b640cd21
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 31645caa-6452-54c7-9236-31d90aef3d5c
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column date
+		dataType: dateTime
+		isKey
+		formatString: dd/MM/yyyy
+		lineageTag: 793c1226-752e-5658-b055-32476b2e3395
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column month_start_date
+		dataType: dateTime
+		isHidden
+		formatString: dd/MM/yyyy
+		lineageTag: e2835066-a4c2-5fd2-aaf4-8a237393067c
+		summarizeBy: none
+		sourceColumn: month_start_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column week_start_date
+		dataType: dateTime
+		isHidden
+		formatString: dd/MM/yyyy
+		lineageTag: 0ba6f7f1-8b28-56de-b668-e932e46cd17b
+		summarizeBy: none
+		sourceColumn: week_start_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column calendar_month
+		dataType: int64
+		formatString: 0
+		lineageTag: 1dc711b9-1e51-5d53-8ab8-e93983128271
+		summarizeBy: none
+		sourceColumn: calendar_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_month_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 42391495-d0dc-506d-a6eb-5e85ae02c8c0
+		summarizeBy: none
+		sourceColumn: year_month_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_label
+		dataType: string
+		lineageTag: 830d4054-440e-5369-a249-089cc6656e95
+		summarizeBy: none
+		sourceColumn: month_label
+		sortByColumn: year_month_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_name
+		dataType: string
+		lineageTag: 9af1f258-adda-54b3-b895-081020179ca7
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: calendar_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column week_label
+		dataType: string
+		lineageTag: 003db3e0-7a8e-5cd2-a61d-d1a47c8fe2af
+		summarizeBy: none
+		sourceColumn: week_label
+		sortByColumn: week_start_date
+
+		annotation SummarizationSetBy = Automatic
+
+	column fiscal_quarter_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e570924d-1866-5571-9eef-692ba21a2ce1
+		summarizeBy: none
+		sourceColumn: fiscal_quarter_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column fiscal_quarter_label
+		dataType: string
+		lineageTag: beb33846-6573-5f1f-a927-b2d6c987498e
+		summarizeBy: none
+		sourceColumn: fiscal_quarter_label
+		sortByColumn: fiscal_quarter_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Month Short' = "T" & dim_date[calendar_month]
+		lineageTag: 4527e3ec-c75c-42ab-913c-c7a43cf94b94
+		summarizeBy: none
+		sortByColumn: calendar_month
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+					    Source = PostgreSQL.Database(PG_Server, PG_Database),
+					    Data = Source{[Schema = "dwh", Item = "v_dim_date"]}[Data],
+					    Typed = Table.TransformColumnTypes(
+					        Data,
+					        {
+					        {"date_key", Int64.Type},
+					        {"date", type date},
+					        {"month_start_date", type date},
+					        {"week_start_date", type date},
+					        {"calendar_month", Int64.Type},
+					        {"year_month_key", Int64.Type},
+					        {"month_label", type text},
+					        {"month_name", type text},
+					        {"week_label", type text},
+					        {"fiscal_quarter_key", Int64.Type},
+					        {"fiscal_quarter_label", type text}
+					        }
+					    )
+					in
+					    Typed
+
+	annotation PBI_ResultType = Table
+
