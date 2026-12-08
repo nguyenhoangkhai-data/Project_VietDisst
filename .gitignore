@@ -9,3 +9,8 @@
 .venv
 __pycache__/
 .vscode
+
+# Power BI: cache dữ liệu và cài đặt riêng của từng máy
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
+**/.pbi/*.bak

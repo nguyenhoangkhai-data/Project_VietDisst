@@ -8,8 +8,9 @@ The warehouse follows the **Medallion** architecture on PostgreSQL, with a **sta
 | --- | --- | --- |
 | **Bronze** | `raw` | Stores every column unchanged as text, appended by batch, with lineage metadata (`_batch_id`, `_source_file`, `_source_sheet`, `_file_checksum`, `_source_modified_at`, `_ingested_at`), and writes `raw.ingest_log`; skips files whose checksum matches the latest successful load |
 | **Silver** | `staging` | Selects the latest SUCCESS batch (`staging.v_latest_batch`), turns empty strings into NULL, casts types directly (`::date`, `::numeric`, `::integer`), standardizes values (Yes/No → boolean, NET30 → 30), splits the promotion product list |
-| **Gold** | `dwh` | Dims, facts, bridges, marts; surrogate keys; SCD2; Unknown row −1 |
-| Serving for BI | `dwh` (views `v_*`) | 15 views with only the columns reports need, stable data types, no personal data; adds the shared region table `dim_region`; `dim_date` keeps only years with data |
+| **Gold** | `dwh` | Dims, facts, bridges, marts; surrogate keys; SCD2; Unknown row −1. Also holds the 15 views `v_*` that Power BI reads: only the columns reports need, stable data types, no personal data; they add the shared region table `dim_region`, and `dim_date` keeps only years with data |
+
+The views are built by the last pipeline step (`serving`). They are part of Gold, not a fourth layer: Medallion has only Bronze, Silver and Gold.
 
 ## 2. Bus matrix (business process × dimension)
 

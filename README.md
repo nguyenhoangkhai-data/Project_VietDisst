@@ -11,6 +11,32 @@
 
 # VietDist · Sales and Distribution Analytics
 
+<p align="center">
+  <a href="03_power_bi/viet_dist.pdf"><b>View the PDF</b></a> ·
+  <a href="03_power_bi/viet_dist.pbix"><b>Download the .pbix</b></a> ·
+  <a href="03_power_bi/README.md"><b>Power BI technical notes</b></a>
+</p>
+
+## Table of contents
+
+1. [Background](#background)
+2. [Dashboard](#dashboard)
+   - [00. Executive Summary](#00-executive-summary)
+   - [A01. Sales Performance Overview](#a01-sales-performance-overview)
+   - [A02. Sales Plan by Version](#a02-sales-plan-by-version)
+   - [A03. Customers and Products](#a03-customers-and-products)
+   - [A04. Sales Employee Journey](#a04-sales-employee-journey)
+   - [B01. Distribution Channel Overview](#b01-distribution-channel-overview)
+   - [B02. Distributor Performance](#b02-distributor-performance)
+   - [B03. Inventory and Order Forecast](#b03-inventory-and-order-forecast)
+   - [B04. Promotions and Effectiveness](#b04-promotions-and-effectiveness)
+3. [Architecture](#architecture)
+4. [Data model](#data-model)
+5. [Data quality](#data-quality)
+6. [Getting started](#getting-started)
+7. [Project structure](#project-structure)
+8. [Limitations](#limitations)
+
 ## Background
 
 VietDist distributes fast-moving consumer goods in three regions through a direct sales team and a distributor network. Sales, target, HR and promotion data are spread across 10 CSV and Excel files, while targets are revised mid-year and employees may move between regions.
@@ -19,72 +45,222 @@ The project brings these sources into a PostgreSQL data warehouse and builds a P
 
 > **Why did 2024 reach only half of the plan, and what should change before setting the 2025 plan?**
 
-## Key results
-
-| Metric | Result | Meaning |
-| --- | ---: | --- |
-| Plan achievement | **49.5%** | Direct sales reached 138.72 of VND 280 bn; every month stayed at 47–51% |
-| Shortfall in the South | **64%** | 90.5 of the VND 141.3 bn shortfall |
-| Customers per sales rep | **10.4 and 38.4** | The South and the Central region differ almost 4 times, while the average target per rep differs only about 1.3 times |
-| Achievement if targets are split by customers | **47–60%** | The gap between regions narrows considerably from the current 36–111% |
-| On-time fill rate | **34.4%** | Distributors receive 84.8% of the ordered quantity, but only 40.6% of lines arrive on time |
-| Promotion cost | **VND 7.74 bn** | Median uplift of −5.1% in direct sales and +1.5% in distribution |
-
-> [!IMPORTANT]
-> The shortfall is linked to how targets are split more than to selling ability. The Central region reaches 98.8% of plan and the South only 33.2%, but a rep in the Central region serves almost four times as many customers. This is an association observed in the data; more years are needed to confirm the cause.
-
-## Recommendations
-
-1. **Split 2025 targets by customer portfolio** instead of nearly equal shares per head.
-2. **Review the 2-day delivery promise.** With a 4-day promise, the on-time fill rate rises from 34.4% to 68.3% at the same delivery capacity. The new promise needs customer agreement.
-3. **Evaluate promotions with a control group** before approving the next budget.
-
 > [!WARNING]
-> These figures assume that the VND 280 bn target covers the direct sales channel only ([A-01](docs/06_assumptions_log.md)). The Executive Board needs to confirm this assumption.
+> All figures assume that the VND 280 bn target covers the direct sales channel only ([A-01](docs/06_assumptions_log.md)). The Executive Board needs to confirm this assumption.
 
 ## Dashboard
 
-The report has 8 pages from the BRD, one summary page, two drill-through pages and one tooltip. Main titles state the conclusion and change with the filters.
+The report has 8 pages from the BRD, one summary page, two drill-through pages and one tooltip page. Main titles are DAX measures, so the conclusion on each page changes with the filters. The figures below are read with the reporting date set to 31/12/2024 and no other filter.
 
-| Page | Question | BRD |
-| --- | --- | --- |
-| 00. Executive Summary | Did both channels reach the plan, and what comes first? | Added |
-| A01. Sales Performance Overview | How do regions, teams and employees perform against target? | BR-A-01 |
-| A02. Sales Plan by Version | How do actuals compare with each plan version? | BR-A-02 |
-| A03. Customer & Product Analysis | Who generates revenue, and who may churn? | BR-A-03 |
-| A04. Sales Employee Journey | Who grows, who declines, and why? | BR-A-04 |
-| B01. Distribution Channel Overview | How do orders and service levels develop? | BR-B-01 |
-| B02. Distributor Performance | Which distributors grow, decline or receive late deliveries? | BR-B-02 |
-| B03. Inventory & Order Forecast | Which products move fast or slowly? *No inventory source yet* | BR-B-03 |
-| B04. Promotions & Effectiveness | Do promotions raise sales? | BR-B-04 |
+Data access follows 5 roles (RLS): executives, regional managers, team leads, sales staff and distributor managers. The model, DAX and interactive features are described in [03_power_bi](03_power_bi/README.md).
 
-Data access follows 5 roles (RLS): executives, regional managers, team leads, sales staff and distributor managers. Setup and checks are described in [03_power_bi](03_power_bi/README.md).
+### 00. Executive Summary
+
+*Did both channels reach the 2024 plan, where is the shortfall, and what should change in 2025?*
+
+![Executive Summary](docs/images/dashboard/00_executive_summary.png)
+
+**Insights**
+
+- Direct sales reached VND 138.7 bn, only **49.5%** of the VND 280 bn plan.
+- Achievement stayed between 47% and 51% in every month. The gap comes from how the plan was set, not from one weak period.
+- The regions differ sharply: the Central region reached 98.8% of plan, the North 45.9% and the South 33.2%. The South alone accounts for VND 90.5 bn of the VND 141.3 bn shortfall, or about 64%.
+- The distribution channel delivered VND 142.0 bn, but only **34.4%** of the ordered quantity arrived complete and on time.
+
+**Recommendations**
+
+- Set the 2025 targets by customer portfolio rather than in nearly equal shares per sales rep (see [A04](#a04-sales-employee-journey)).
+- Review the 2-day delivery promise to distributors before tightening any distribution KPI (see [B02](#b02-distributor-performance)).
+- Hold the next promotion budget until promotions can be measured against a control group (see [B04](#b04-promotions-and-effectiveness)).
+
+### A01. Sales Performance Overview
+
+*How do regions, teams and employees perform against target, and where will the period end?*
+
+![A01. Sales Performance Overview](docs/images/dashboard/a01_sales_performance.png)
+
+**Insights**
+
+- Revenue reached VND 138.7 bn against a VND 280 bn target. Achievement is the same against the initial and the current plan (49.5%), so the mid-year revision did not change the overall picture.
+- Month-end and quarter-end forecasts are 49.2% and 48.9%, in line with the full-year result. The run rate does not suggest a late recovery.
+- No region is on target. The South contributes the largest part of the shortfall.
+- Returns are small (VND 1.1 bn, about 48,000 units) and do not explain the gap.
+- The sample contains no 2023 data, so year-over-year growth cannot be measured yet.
+
+**Recommendations**
+
+- Track the month-end forecast weekly, so that a region falling behind is visible during the month rather than after it closes.
+- Use the drill-through to Employee Detail to review the reps furthest below target together with their team leads.
+- Load 2023 sales before the 2025 review so that growth can be compared with the prior year.
+
+### A02. Sales Plan by Version
+
+*How do actuals compare with each plan version, and which version applies in each month?*
+
+![A02. Sales Plan by Version](docs/images/dashboard/a02_plan_by_version.png)
+
+**Insights**
+
+- The plan was revised once: v1 was issued on 05/01/2024 and v2 on 03/07/2024 for the second half. The total stayed at VND 280 bn.
+- The revision moved target **away from** the region that was meeting it: the Central region lost VND 4.8 bn, while the North gained VND 3.3 bn and the South VND 1.4 bn.
+- Under v2, the Central region reached 107.8% in the second half, while the North reached 43.1% and the South 32.8%. The regions that were already behind received even higher targets.
+- Every version is kept, so the plan in effect on any date can still be traced.
+
+**Recommendations**
+
+- Base mid-year revisions on what each region can deliver, measured by customers and the run rate in the first half, rather than on the size of its gap.
+- Write down the reason for every new version. The version history is already in place, but the reasoning behind each change is not recorded.
+
+### A03. Customers and Products
+
+*Which customers and products generate the most revenue, and who may churn?*
+
+![A03. Customers and Products](docs/images/dashboard/a03_customers_products.png)
+
+**Insights**
+
+- 1,802 customers bought in 2024. Revenue is concentrated: the top 20% of customers bring in **73.6%** of revenue, and the two largest supermarkets alone account for 10.2%.
+- 302 customers, about 1 in 6, have not bought for 90 days or more and count as churned.
+- New customers arrive almost only at the start of the year: 46 of the 67 new customers came in January, and almost none after June.
+- Returning customers are stable at roughly 880 to 1,170 a month.
+- Promotions account for a small share of revenue in every category.
+
+**Recommendations**
+
+- Give each sales rep the list of their churned customers and plan a reactivation visit for each one.
+- Assign the top 20% of customers to named account owners with a regular visit plan, since losing a few of them would hurt revenue badly.
+- Set a monthly target for new customers. Acquisition slows to almost nothing after the first quarter.
+
+### A04. Sales Employee Journey
+
+*How does each employee sell across region and team periods, who grows, who declines, and why?*
+
+![A04. Sales Employee Journey](docs/images/dashboard/a04_employee_journey.png)
+
+**Insights**
+
+- The three regions serve about the same number of customers, but the South has 56 sales reps and the Central region only 16. A rep in the South serves 10.4 customers on average, against 38.4 in the Central region.
+- Targets are split almost equally per rep, so the South carries the largest target with the smallest customer base per person.
+- The scatter chart shows a clear pattern: reps with more assigned customers reach a higher share of target.
+- Splitting the same total target by customer count would bring every region to between 47% and 60%, instead of the current spread from 36% to 111%. Total achievement stays at 54%, so the split makes targets fairer without raising total sales.
+- Revenue fell 1.1% from the first to the second half. Most of the reps with the steepest declines work in the South.
+
+> [!IMPORTANT]
+> This is an association observed in one year of sample data. More years are needed to confirm that the way targets are split causes the gap.
+
+**Recommendations**
+
+- Split 2025 targets by each rep's customer portfolio instead of by headcount.
+- Review the size of the South sales team against its customer base. Either reassign customers or move part of the team to growing new customers.
+- Review the reps on the declining list with their team leads, starting with the South.
+
+### B01. Distribution Channel Overview
+
+*How do orders develop by channel, who orders most, who stopped ordering, and is delivery on time?*
+
+![B01. Distribution Channel Overview](docs/images/dashboard/b01_distribution_overview.png)
+
+**Insights**
+
+- 125 distributors placed 8,000 orders worth VND 167.5 bn, and VND 142.0 bn of that was delivered.
+- 84.8% of the ordered quantity arrives, but only 40.6% of order lines arrive on time. Measured the BRD way, the on-time fill rate is 34.4%.
+- Traditional Trade takes 42% of delivered value, E-commerce 31% and Modern Trade 27%. The mix barely changes from month to month.
+- Order value peaks in January and December and dips in February, following the Tet season.
+- One distributor has placed no order for more than 30 days.
+
+**Recommendations**
+
+- Contact the inactive distributor this week and find out why ordering stopped.
+- Plan stock and delivery capacity ahead of the December–January peak, when late deliveries would affect the most orders.
+- Report quantity fill rate and on-time fill rate side by side, since the gap between them shows that timing, not quantity, is the main problem.
+
+### B02. Distributor Performance
+
+*Is each distributor growing or declining over time, and is delivery on time?*
+
+![B02. Distributor Performance](docs/images/dashboard/b02_distributor_performance.png)
+
+**Insights**
+
+- 28 distributors dropped by more than 20% in delivered value in the second half.
+- Month-to-month changes per distributor are very large in both directions, so ordering is lumpy rather than steady.
+- On-time delivery is between 39% and 42% in every region and channel. The problem is common to the whole network, not limited to a few distributors.
+- Orders are promised within 2 days, but actual lead time is spread evenly from 1 to 5 days, with an average of 3.0 days.
+- With the same delivery capacity, the on-time fill rate would be 51.6% with a 3-day promise, 68.3% with 4 days and 84.8% with 5 days.
+
+**Recommendations**
+
+- Agree on a realistic delivery promise with distributors, for example 4 days, or invest in logistics to reach the current 2-day promise. A promise that is missed 6 times out of 10 damages trust.
+- Review the 28 declining distributors with the account managers and separate real losses from normal order timing.
+- Set distributor targets. They do not exist in the sources, so performance can only be compared with the past, not with a plan.
+
+### B03. Inventory and Order Forecast
+
+*How fast do goods move, how long will stock last, and when should goods be reordered?*
+
+![B03. Inventory and Order Forecast](docs/images/dashboard/b03_inventory_forecast.png)
+
+**Insights**
+
+- About 14 million units were shipped in 2024, or about 38,700 units a day across 92 products.
+- Food and beverages make up about two-thirds of daily shipments. The three regions ship almost the same volume.
+- Even the 15 slowest-moving products ship about 376 to 403 units a day, so no product stands out as dead stock.
+- None of the 10 sources contains inventory, so current stock, days of supply and reorder point cannot be calculated (open questions OQ-04, OQ-05 and OQ-09 in the BRD).
+
+**Recommendations**
+
+- Add an inventory source, at least a monthly stock snapshot per product and warehouse. Days of supply is then simply stock divided by units shipped per day, which the page already calculates.
+- Agree on safety stock rules by product and season with the supply team before setting reorder points.
+
+### B04. Promotions and Effectiveness
+
+*Do promotions raise sales compared with the period before, and what is the preliminary return?*
+
+![B04. Promotions and Effectiveness](docs/images/dashboard/b04_promotions.png)
+
+**Insights**
+
+- 40 promotions cost VND 7.7 bn out of a VND 9.6 bn budget.
+- Promotion periods brought VND 12.4 bn in sales, but measured per day they sold no more than the period before. The median uplift is −2.3% overall: −5.1% in direct sales and +1.5% in distribution. The preliminary ROI is −3.5%.
+- Higher spending does not bring higher sales: the scatter chart shows no link between cost and uplift.
+- By type, volume discounts (+VND 0.4 bn) and free gifts (+VND 0.1 bn) show small gains, while direct price cuts, loyalty points and combo deals show negative incremental sales.
+
+**Recommendations**
+
+- Hold the next promotion budget until each promotion can be measured against a control group of comparable customers or regions.
+- Pause the promotion types with negative incremental sales and use volume discounts for the next test.
+- Limit how often the same product is promoted. Some products ran in 5 to 7 promotions during the year.
+
+> [!NOTE]
+> Uplift compares average daily sales during a promotion with the period before it. It is a preliminary estimate, not a causal measurement.
 
 ## Architecture
+
+The pipeline follows the Medallion architecture with three layers in PostgreSQL. Python loads the sources into Bronze, and SQL builds Silver and Gold.
 
 ```mermaid
 flowchart LR
     A[Google Drive<br/>10 sources] -->|Python| B[(Bronze<br/>raw)]
     B -->|SQL| C[(Silver<br/>staging)]
     C -->|SQL| D[(Gold<br/>dwh)]
-    D --> E[15 views<br/>dwh.v_*]
-    E --> F[Power BI]
+    D -->|15 views dwh.v_*| F[Power BI]
     classDef src fill:#E8EEF4,stroke:#5B7083,color:#12304F
     classDef bronze fill:#F3DFC8,stroke:#A8672A,color:#4A2B0C
     classDef silver fill:#E6E9EC,stroke:#7B8794,color:#2B333B
     classDef gold fill:#FBEFC3,stroke:#B8901B,color:#4D3B05
-    class A,E,F src
+    class A,F src
     class B bronze
     class C silver
     class D gold
 ```
 
-| Layer | Role |
-| --- | --- |
-| **Bronze** | Stores the original data as text, with lineage columns and a load log. Unchanged files are skipped |
-| **Silver** | Cleans and casts data, reading only the latest successful load |
-| **Gold** | Star schema with 6 dimensions, 4 facts, 2 bridges and 3 marts |
-| **Serving** | Gives Power BI only the columns it needs, without addresses, phone numbers and tax codes |
+| Layer | Schema | Role |
+| --- | --- | --- |
+| **Bronze** | `raw` | Stores the original data as text, with lineage columns and a load log. Unchanged files are skipped |
+| **Silver** | `staging` | Cleans and casts data, reading only the latest successful load |
+| **Gold** | `dwh` | Star schema with 6 dimensions, 4 facts, 2 bridges and 3 marts, plus 15 views `dwh.v_*` for Power BI |
+
+The 15 views are created by the last pipeline step (`serving`), but they live in the Gold schema and are not a separate layer. They give Power BI only the columns it needs and leave out addresses, phone numbers and tax codes.
 
 ## Data model
 
@@ -132,7 +308,7 @@ python run_pipeline.py --only serving # rebuild the Power BI views only
 
 **4. Test:** run each query in `02_sql_analytics/tests/` with DBeaver. Queries in part A must return 0 rows.
 
-**5. Open the dashboard:** open `03_power_bi/viet_dist.pbip` and select Refresh.
+**5. Open the dashboard:** open `03_power_bi/viet_dist.pbip` and select Refresh. To look at the report without setting up the database, open `03_power_bi/viet_dist.pbix` or the PDF export instead.
 
 > [!TIP]
 > If Power BI reports a missing column or view, run `python run_pipeline.py --only serving` again and refresh. If it cannot connect, check `PG_Server` and `PG_Database` in *Transform data › Edit parameters*.
@@ -146,9 +322,9 @@ python run_pipeline.py --only serving # rebuild the Power BI views only
 ├── 02_sql_analytics/
 │   ├── _profiling/          source data profiling
 │   ├── ELT_staging/         Silver
-│   ├── ELT_dwh/             Gold and Power BI views
+│   ├── ELT_dwh/             Gold and the Power BI views
 │   └── tests/               data quality tests
-├── 03_power_bi/             dashboard in PBIP format
+├── 03_power_bi/             dashboard (PBIP source, .pbix and PDF export)
 ├── docs/                    documentation
 └── asset/                   project brief, BRD, sample data
 ```
