@@ -1,0 +1,3 @@
+# GitHub treats plain SQL as data and leaves it out of the language bar.
+# Count the SQL transformations and tests as code.
+*.sql linguist-detectable=true
